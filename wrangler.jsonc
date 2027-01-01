@@ -1,0 +1,10 @@
+{
+  // For running on your own machine, or deploying straight to Cloudflare. ChatGPT Sites uses .openai/hosting.json instead.
+  "name": "bible-in-a-year-2027",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-06-01",
+  "no_bundle": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/*.js"] }],
+  "assets": { "directory": "dist/client", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "bible-2027", "database_id": "local" }]
+}

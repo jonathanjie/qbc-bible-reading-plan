@@ -1,0 +1,11 @@
+{
+  "name": "bible-in-a-year-2027", "version": "1.0.0", "private": true, "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "e2e": "node test/e2e.mjs",
+    "dev": "npm run build && wrangler dev --port 8787"
+  },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}
