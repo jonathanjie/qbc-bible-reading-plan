@@ -24,11 +24,11 @@ test('references read as the booklet prints them', () => {
 test('links', () => {
   const d = day('2027-01-01');
   assert.equal(P.gateway(plan, d, 'ESV', 0), 'https://www.biblegateway.com/passage/?search=Philippians+1:1-11%3B+Genesis+1-3&version=ESV');
-  assert.match(P.gateway(plan, d, 'CUV', 0), /=CUVMPS$/); assert.match(P.gateway(plan, d, 'CUV', 1), /=CUVMPS$/); assert.match(P.gateway(plan, d, 'CUV', 2), /=CUVMPT$/); assert.match(P.gateway(plan, d, 'NIV', 2), /=NIV$/);
+  assert.match(P.gateway(plan, d, 'CUV', 0), /=CUVMPS$/); assert.match(P.gateway(plan, d, 'CUV', 1), /=CUVMPS$/); assert.match(P.gateway(plan, d, 'CUV', 2), /=CUVMPT$/); assert.match(P.gateway(plan, d, 'NIV', 2), /=NIV$/); assert.match(P.gateway(plan, d, 'CNV', 1), /=CNVS$/); assert.match(P.gateway(plan, d, 'CNV', 2), /=CNVT$/); assert.equal(P.youversion(plan, d[1], 'CNV', 2), 'https://www.bible.com/bible/40/GEN.1.CNV'); assert.equal(P.youversion(plan, d[1], 'CNV', 0), 'https://www.bible.com/bible/41/GEN.1.CNVS');
   assert.equal(P.youversion(plan, d[0], 'ESV', 0), 'https://www.bible.com/bible/59/PHP.1.1-11.ESV'); assert.equal(P.youversion(plan, d[1], 'NIV', 1), 'https://www.bible.com/bible/111/GEN.1.NIV');
   assert.equal(P.youversion(plan, d[1], 'CUV', 2), 'https://www.bible.com/bible/46/GEN.1.CUNP'); assert.equal(P.youversion(plan, d[1], 'CUV', 1), 'https://www.bible.com/bible/48/GEN.1.CUNPSS');
   assert.equal(P.youversion(plan, day('2027-02-12')[0], 'NIV', 0), 'https://www.bible.com/bible/111/PHP.3.NIV');
-  for (const rs of Object.values(plan.days)) for (const v of ['ESV', 'NIV', 'CUV']) for (const L of [0, 1, 2]) for (const r of rs) { assert.ok(!/undefined|NaN/.test(P.gateway(plan, [r], v, L) + P.youversion(plan, r, v, L))); }
+  for (const rs of Object.values(plan.days)) for (const v of ['ESV', 'NIV', 'CUV', 'CNV']) for (const L of [0, 1, 2]) for (const r of rs) { assert.ok(!/undefined|NaN/.test(P.gateway(plan, [r], v, L) + P.youversion(plan, r, v, L))); }
 });
 test('weeks, seasons, dates', () => {
   assert.equal(plan.week('2027-01-01').end, '2027-01-03'); assert.equal(plan.week('2027-01-04').end, '2027-01-10'); assert.equal(plan.week('2027-12-31').end, '2027-12-31');

@@ -91,6 +91,8 @@ version | Bible version | 圣经译本
 esv | English Standard Version | 英文标准版
 niv | New International Version | 新国际版
 cuv | Chinese Union Version | 新标点和合本
+cnvName | 新译本 | 新译本
+cnv | Chinese New Version | 圣经新译本
 openIn | Open readings in | 经文打开方式
 bgSub | Opens over the app, in your version | 在本应用上方打开你选的译本
 yvSub | Opens the Bible app, if you have it | 打开圣经应用（若已安装）
@@ -120,7 +122,7 @@ restored | Entries restored: {n} | 已恢复 {n} 篇日记
 badFile | That file is not a journal backup. | 这个文件不是日记备份。
 wipe | Delete everything | 全部删除
 wipeAsk | Delete every journal entry, mark and setting on this phone? This cannot be undone. | 删除这部手机上的所有日记、标记和设置？此操作无法撤销。
-localNote | Your journal is stored only on this phone. Back it up to keep a copy. | 日记只保存在这部手机上，请备份以保留副本。
+localNote | Your journal is stored only on this phone. Turn on sync to keep an encrypted copy online. | 日记只保存在这部手机上。开启同步可在网上保留一份加密副本。
 appVersion | App version | 应用版本
 update | An update is ready | 有新版本
 refresh | Refresh | 刷新
@@ -143,3 +145,48 @@ s3 | Following the King I | 跟随我们的君王（一）
 s4 | Missions | 宣教
 s5 | Following the King II | 跟随我们的君王（二）
 s6 | Advent: Behold the King | 降临期：看啊！我们的君王
+sync | Sync between phones | 手机间同步
+syncWhat | Keeps your journal, reading marks and settings the same on all your phones. | 让你的日记、读经标记和设置在你的每部手机上保持一致。
+syncPrivate | Everything is encrypted on this phone first, so the people who run this app cannot read it. | 所有内容会先在这部手机上加密，管理本应用的人无法阅读。
+syncStart | Start syncing from this phone | 从这部手机开始同步
+syncStartNote | Uses Face ID, fingerprint or your screen lock. No account or password. | 使用面容、指纹或锁屏密码，无需账号或密码。
+syncHave | Already syncing on another phone | 已在另一部手机上同步
+syncPass | Get my journal with a passkey | 用通行密钥取回日记
+syncCode | Sync code | 同步码
+syncGo | Continue with code | 用同步码继续
+syncBad | That sync code is not right. Check it and try again. | 同步码不正确，请检查后再试。
+syncNone | No online copy was found for that. | 找不到对应的网上副本。
+syncNoPass | No passkey was used. You can enter your sync code instead. | 未使用通行密钥。你也可以输入同步码。
+syncUseCode | No passkey was saved. Turn on sync with a code instead? | 未保存通行密钥。要改用同步码开启同步吗？
+syncUse | Use a code | 使用同步码
+syncOn | Sync is on | 同步已开启
+syncLast | Last synced {t} | 上次同步：{t}
+syncWait | Waiting for a connection | 等待网络连接
+syncFail | Sync did not finish. It will try again. | 同步未完成，稍后会再试。
+syncFull | The online copy is full. New entries stay on this phone. | 网上副本已满，新日记会留在这部手机上。
+syncKeep | Save this code somewhere safe. You need it to move between iPhone and Android, or if the passkey is lost. Anyone with the code can read your journal, and nobody can replace it. | 请妥善保存此同步码。在 iPhone 与安卓之间更换手机，或遗失通行密钥时都需要它。任何持有同步码的人都能阅读你的日记，遗失后也无法补发。
+syncShow | Show sync code | 显示同步码
+syncNow | Sync now | 立即同步
+syncAddPass | Save as a passkey | 保存为通行密钥
+syncPassSaved | Passkey saved | 已保存通行密钥
+syncPassNo | No passkey was saved. | 未保存通行密钥。
+copy | Copy | 复制
+syncStop | Turn off sync on this phone | 在这部手机上关闭同步
+syncStopAsk | Turn off sync on this phone? Your journal stays here, and the online copy is kept. | 要在这部手机上关闭同步吗？日记会留在手机上，网上副本也会保留。
+turnOff | Turn off | 关闭
+syncDel | Delete the online copy | 删除网上副本
+syncDelAsk | Delete the online copy? Sync stops on all your phones. Each phone keeps the journal it has now. | 要删除网上副本吗？所有手机都会停止同步，各手机会保留现有的日记。
+syncGone | The online copy was deleted, so sync is now off. Your journal is still on this phone. | 网上副本已被删除，同步已关闭。日记仍在这部手机上。
+savedSync | Encrypted and synced | 已加密并同步
+wipeSync | Delete every journal entry, mark and setting on this phone? The online copy is kept. To get it back you need your passkey or sync code. | 删除这部手机上的所有日记、标记和设置？网上副本会保留，需要通行密钥或同步码才能取回。
+remWhat | A notification with the day’s readings, on the days and time you choose. | 在你选择的日子和时间，收到当天读经的通知。
+remSet | Choose days and time | 选择日子和时间
+notNow | Not now | 暂时不用
+days | Days | 日子
+everyDay | Every day | 每天
+remOn | Turn on reminder | 开启提醒
+remOff | Turn off reminder | 关闭提醒
+syncBack | Turn sync back on | 重新开启同步
+syncMix | This phone already has a journal or reading marks. They will be combined with the online copy, so continue only if both are yours. | 这部手机上已有日记或读经标记，将与网上副本合并。请确认两者都是你自己的再继续。
+syncMine | This opens my private journal. | 此同步码可打开我的私人日记。
+wipePart | Some of your journal has not been synced and is only on this phone. Delete every journal entry, mark and setting here? | 部分日记尚未同步，只保存在这部手机上。仍要删除这里的所有日记、标记和设置吗？

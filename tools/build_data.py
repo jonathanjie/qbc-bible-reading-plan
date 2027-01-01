@@ -1,9 +1,9 @@
 """One-off: turns the checked booklet extracts and Bible downloads into the app's data files.
-Usage: build_data.py <scratch dir with en.json, zh/zh.html, src/*.json>   (output is committed; you don't need to rerun it)"""
-import json,re,sys,os,html,unicodedata as U,collections
+Usage: pip install opencc-python-reimplemented; python3 tools/build_data.py      Reads sources/ and data/. The output is committed."""
+import gzip,json,re,sys,os,html,unicodedata as U,collections
 from opencc import OpenCC
-S=sys.argv[1];OUT=os.path.join(os.path.dirname(__file__),'..');cc=OpenCC('s2tw')
-J=lambda p:json.load(open(os.path.join(S,p)))
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..');S=os.path.join(OUT,'sources');cc=OpenCC('s2tw')
+J=lambda p:json.load(gzip.open(os.path.join(S,p+'.gz')) if p.startswith('src/') else open(os.path.join(S,p)))
 bsb,cu1,cuv=J('src/bsb.json')['books'],J('src/cu1.json')['books'],J('src/cuv.json')['books']
 en=J('en.json')
 IDS=[b['id'] for b in bsb];assert IDS==[b['id'] for b in cu1]==[b['id'] for b in cuv] and len(IDS)==66
@@ -118,7 +118,7 @@ for d,r in days.items():
 print('sermon Fridays',sermon)
 books=[[b,EN[b],HANS[b],HANT[b],NCH[b]] for b in IDS]
 json.dump({'books':books,'days':days,'weeks':weeks,'sermon':sermon},open(OUT+'/public/plan.json','w'),ensure_ascii=False,separators=(',',':'))
-json.dump(weeks,open(os.path.join(S,'weeks_check.json'),'w'),ensure_ascii=False,indent=1)
+json.dump(weeks,open(os.path.join(OUT,'.cache/weeks_check.json'),'w'),ensure_ascii=False,indent=1)
 print(books[:3],books[18:22]);print(sum(r['m'] for v in days.values() for r in v)/314)
 # compare book+numbers with the Chinese booklet names
 zh=J('zh.json');names={fix(U.normalize('NFKC',re.match(r'\s*([^\d\s]+)',p)[1])) for v in zh.values() for p in v.split(';') if re.match(r'\s*([^\d\s—]+)',p)}
@@ -131,4 +131,4 @@ fixT=lambda s:s.replace('設置','設定').replace('信息','訊息').replace('�
 i18n={'t':{k:[e,z,fixT(cc.convert(z))] for k,e,z in st},'notes':{b:[e,z,cc.convert(z)] for b,e,z in nt}}
 json.dump(i18n,open(OUT+'/public/i18n.json','w'),ensure_ascii=False,separators=(',',':'))
 open(OUT+'/worker/books.js','w').write('// chapters in each book\nexport const BOOKS = '+json.dumps({b:NCH[b] for b in IDS}).replace('": ','":')+';\n')
-open(os.path.join(S,'chars.txt'),'w').write(json.dumps([books,weeks,i18n],ensure_ascii=False)+'一二三四五六日年月周星期0123456789–、：')
+open(os.path.join(OUT,'.cache/chars.txt'),'w').write(json.dumps([books,weeks,i18n],ensure_ascii=False)+'一二三四五六日年月周星期0123456789–、：')

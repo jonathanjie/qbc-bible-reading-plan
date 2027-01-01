@@ -18,6 +18,11 @@ async function tx(stores, mode, fn) {
 }
 export const get = k => tx('kv', 'readonly', t => t.objectStore('kv').get(k));
 export const set = (k, v) => tx('kv', 'readwrite', t => { t.objectStore('kv').put(v, k); });
+// Changes a stored value in one transaction, so two open copies of the app, or a sync, never undo each other
+export async function mod(k, fn) {
+  const t = (await open()).transaction('kv', 'readwrite'), s = t.objectStore('kv');
+  return new Promise((ok, no) => { let out; const r = s.get(k); r.onsuccess = () => { out = fn(r.result); s.put(out, k); }; t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(t.error || new Error('storage')); });
+}
 export const del = k => tx('kv', 'readwrite', t => { t.objectStore('kv').delete(k); });
 export const entries = async () => (await tx('entries', 'readonly', t => t.objectStore('entries').getAll())).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : b.c - a.c);
 export const putEntry = e => tx('entries', 'readwrite', t => { t.objectStore('entries').put(e); });
@@ -38,10 +43,29 @@ export function readBackup(text) {
   return { entries: list, ticks };
 }
 // Adds to what is here; where both have an entry, the later edit stays
-export async function restore(b, ticks) {
-  const have = new Map((await entries()).map(e => [e.id, e])), put = b.entries.filter(e => !have.has(e.id) || have.get(e.id).u < e.u);
-  const merged = { ...ticks };
-  for (const [d, v] of Object.entries(b.ticks)) merged[d] = [...new Set([...(merged[d] || []), ...v])].sort();
-  await tx(['kv', 'entries'], 'readwrite', t => { for (const e of put) t.objectStore('entries').put(e); t.objectStore('kv').put(merged, 'ticks'); });
-  return { n: put.length, ticks: merged };
+export async function restore(b) {
+  let n = 0;
+  const r = await change(a => {
+    const have = new Map(a.entries.map(e => [e.id, e])), put = b.entries.filter(e => !have.has(e.id) || have.get(e.id).u < e.u), ticks = { ...a.ticks }; n = put.length;
+    for (const [d, v] of Object.entries(b.ticks)) ticks[d] = [...new Set([...(ticks[d] || []), ...v])].sort();
+    return { ...a, ticks, put, del: [] };
+  });
+  return { n, ticks: r.ticks };
+}
+
+// For syncing: everything at once, and a change to everything in one transaction, so a tap at the same moment is never lost
+export const all = async () => { const [settings, ticks, es] = await Promise.all([get('settings'), get('ticks'), entries()]); return { settings: settings || {}, ticks: ticks || {}, entries: es }; };
+export async function change(fn) {
+  const t = (await open()).transaction(['kv', 'entries'], 'readwrite'), kv = t.objectStore('kv'), es = t.objectStore('entries');
+  return new Promise((ok, no) => {
+    let out = null; const q = [kv.get('settings'), kv.get('ticks'), kv.get('sync'), es.getAll()];
+    q[3].onsuccess = () => {
+      try {
+        out = fn({ settings: q[0].result || {}, ticks: q[1].result || {}, state: q[2].result, entries: q[3].result }); if (!out) return;
+        kv.put(out.settings, 'settings'); kv.put(out.ticks, 'ticks'); kv.put(out.state, 'sync');
+        for (const e of out.put) es.put(e); for (const id of out.del) es.delete(id);
+      } catch (e) { t.abort(); no(e); }
+    };
+    t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(t.error || new Error('storage'));
+  });
 }

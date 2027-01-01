@@ -29,16 +29,18 @@ await edit('js/speech.js', [
   ['stream = await navigator', "try { sessionStorage.setItem('mic', JSON.stringify([Date.now(), location.hash])); } catch { /* fine */ }\n  stream = await navigator"],
   ["asked first, while the tap still counts\n", "asked first, while the tap still counts\n  try { sessionStorage.removeItem('mic'); } catch { /* fine */ }\n"],
 ]);
+await edit('js/sync.js', [['export const canPasskey = () => !!(', 'export const canPasskey = () => false && !!(']]); // artifacts block passkeys, so the trial uses the code
 const api = await readFile(root + 'public/js/app.js', 'utf8').then(s => s.slice(s.indexOf('async function api('), s.indexOf('const why = e')));
 await edit('js/app.js', [
   ["get('/plan.json'), get('/i18n.json'), get('/version.json')", "get('plan.json'), get('i18n.json'), get('version.json')"],
   ['const r = await fetch(u); if (!r.ok)', 'const r = await fetch(`bible/${E}.json`); if (!r.ok)'],
   [api, `// Trial: the group shelf lives in the artifact's own shared data. Each addition is its own row, so two people never overwrite each other.
-async function api(path, method = 'GET', data) {
-  if (path === 'config') return { push: null, group: true };
+async function api(path, method = 'GET', data, token) {
+  if (path === 'config') return { push: 'trial', group: true };
   const fail = status => Object.assign(new Error('trial'), { status }), db = await Promise.race([window.claude?.use?.('db'), new Promise(r => setTimeout(r, 12000))]);
   if (!db) throw fail(503);
   try {
+    if (path === 'sync') return await trialSync(db, method, data, token, fail);
     let code = path.split('/')[1]?.toUpperCase();
     if (path === 'group') {
       const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; code = [...crypto.getRandomValues(new Uint32Array(10))].map(n => A[n % 31]).join('');
@@ -51,20 +53,32 @@ async function api(path, method = 'GET', data) {
     return { code, ch };
   } catch (e) { throw e.status ? e : fail(503); }
 }
-const TRIAL = { audio: ['Audio plays in the installed app, not in this trial', '收听功能在正式应用中可用，试用版不支持', '收聽功能在正式應用中可用，試用版不支持'] };
+// Trial: the encrypted copy, kept the same way the real server keeps it
+async function trialSync(db, method, b, token, fail) {
+  const v = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map(x => x.toString(16).padStart(2, '0')).join(''), vault = db.doc('vaults/' + v), col = db.collection('vaults/' + v + '/rows');
+  const have = new Map((await col.limit(1000).get()).docs.map(d => [d.id, d.data()]));
+  if (method === 'DELETE') { for (const id of have.keys()) await col.doc(id).delete(); await vault.delete(); return { ok: true }; }
+  let copy = (await vault.get()).data()?.made; if (!copy) { if (!b.create || !b.put.length) throw fail(404); await vault.set({ made: copy = Date.now() }); }
+  let seq = Math.max(0, ...[...have.values()].map(x => x.seq)); const ok = [];
+  for (const p of b.put) { const h = have.get(p.id); if (h && h.seq !== p.base) continue; const row = { seq: ++seq, ct: p.ct }; await col.doc(p.id).set(row); have.set(p.id, row); ok.push({ id: p.id, seq }); }
+  return { copy, ok, rows: [...have].map(([id, x]) => ({ id, ...x })).filter(x => x.seq > b.since).sort((x, y) => x.seq - y.seq), more: false };
+}
+const TRIAL = { push: ['Saved. Reminders are sent by the installed app, not by this trial', '已保存。提醒由正式应用发送，试用版不会发送', '已儲存。提醒由正式應用發送，試用版不會發送'], audio: ['Audio plays in the installed app, not in this trial', '收听功能在正式应用中可用，试用版不支持', '收聽功能在正式應用中可用，試用版不支持'] };
 async function saveFile(filename, data) {
   const d = await window.claude?.use?.('downloads'); if (!d) return toast(t('serverBad'));
   try { await d.save({ filename, data }); } catch (e) { if (e.code !== 'declined') toast(t('serverBad')); }
 }
 `],
-  ["listen(d) { cue(d, S.version === 'CUV'); playAt(A.i); go('#/read/' + d); },", "listen() { toast(TRIAL.audio[L()]); },\n  async calendar() { const f = `plan-${S.lang}.txt`; saveFile('bible-2027-' + S.lang + '.ics', await (await fetch(f)).text()); },"],
+  ["listen(d) { cue(d, zhText()); playAt(A.i); go('#/read/' + d); },", "listen() { toast(TRIAL.audio[L()]); },\n  async calendar() { const f = `plan-${S.lang}.txt`; saveFile('bible-2027-' + S.lang + '.ics', await (await fetch(f)).text()); },"],
   ['<a class="it" href="webcal://${location.host}/plan-${S.lang}.ics"><span>${t(\'calendar\')}</span>${ic(\'next\', 18)}</a>', "${line(t('calendar'), 'calendar')}"],
   ["const name = `bible-2027-journal-${P.iso(new Date())}.json`,", "return saveFile(`bible-2027-journal-${P.iso(new Date())}.json`, await DB.backup(ticks));\n    const name = '',"],
-  ["standalone() || !phone ? ''", "true ? ''"], ["go(phone && !standalone() && !S.seenInstall ? '#/install' : '#/setup')", "go('#/setup')"],
+  ["standalone() || !phone ? ''", "true ? ''", 2], ["go(phone && !standalone() && !S.seenInstall ? '#/install' : '#/setup')", "go('#/setup')"],
   [', url: `${location.origin}/?g=${S.group}`', ''], ['if (navigator.share) {', 'if (false) {'],
   ["location.replace('/'); location.reload();", "history.replaceState(null, '', '#/'); location.reload();"],
   [" if (location.search) history.replaceState(null, '', '/' + location.hash);", ''],
   ["  if ('serviceWorker' in navigator) {", '  if (false) {'], ['navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});', ''],
+  ["const canPush = () => 'PushManager' in window && 'Notification' in window;", 'const canPush = () => true;'], [" && Notification.permission !== 'denied'", ''],
+  ["toast(remText(r));", "toast(TRIAL.push[L()]);"], ["async function setPush({ time, days }) {", "async function setPush({ time, days }) {\n  return true;"], ["async function dropPush() {", "async function dropPush() { return;"],
   ['await dropPush().catch(() => {}); await DB.wipe()', 'await DB.wipe()'],
   ["  lastNow = now(); if (pendingCode", "  try { const [at, h] = JSON.parse(sessionStorage.getItem('mic') || '[0]'); sessionStorage.removeItem('mic'); if (Date.now() - at < 120000 && h) history.replaceState(null, '', h); } catch { /* fine */ }\n  lastNow = now(); if (pendingCode"],
   // Follow the viewer's own light or dark choice

@@ -1,12 +1,13 @@
 import * as P from './plan.js';
 import * as DB from './store.js';
 import * as Sp from './speech.js';
+import * as Sy from './sync.js';
 import { ic, sea, tent, star } from './art.js';
 
 const app = document.getElementById('app'), $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const LANGS = ['en', 'hans', 'hant'], HTML = ['en', 'zh-Hans', 'zh-Hant'];
-const DEFAULTS = { lang: 'en', version: 'ESV', dest: 'bg', size: 1, theme: 'auto', reminder: null, group: null, ready: false, seenInstall: false, stt: null };
+const DEFAULTS = { lang: 'en', version: 'ESV', dest: 'bg', size: 1, theme: 'auto', reminder: null, remAsked: false, group: null, ready: false, seenInstall: false, stt: null };
 let plan, text, S = { ...DEFAULTS }, ticks = {}, list = [], config = null, version = '', shelf = null, installEvent = null, view = {}, shownDay = '';
 const L = () => LANGS.indexOf(S.lang);
 const t = (k, v = {}) => text.t[k][L()].replace(/\{(\w+)\}/g, (_, x) => v[x]);
@@ -14,7 +15,8 @@ const now = () => P.clamp(P.iso(new Date()));
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const phone = ios || /Android/.test(navigator.userAgent);
-const save = async patch => { Object.assign(S, patch); try { await DB.set('settings', S); } catch { toast(t('saveFail')); } };
+const save = async patch => { Object.assign(S, patch); try { S = await DB.mod('settings', s => ({ ...(s ? { ...DEFAULTS, ...s } : S), ...patch })); later(); } catch { toast(t('saveFail')); } };
+const zhText = () => S.version === 'CUV' || S.version === 'CNV'; // both read and play as 和合本 inside the app
 const go = h => { location.hash = h; };
 
 // ---- small pieces
@@ -76,7 +78,7 @@ V.day = d => {
   }
   const adv = d >= '2027-12-01', camp = plan.day(d).some(r => r.b === 'LEV' || r.b === 'NUM' || (r.b === 'EXO' && r.s[0][0] >= 25));
   return `<header class="hero${adv ? ' night' : ''}">${adv ? star() : camp ? tent() : sea()}<div>${title(d)}</div>${gear()}</header><main class="body">${readings(d)}${readButtons(d)}
-<a class="card" href="#/new/${d}/week/speak"><span class="small">${t('weekly')}</span><span class="q">${esc(q)}</span></a>${d === P.LAST ? `<a class="card row" href="#/lookback"><b>${t('lookback')}</b>${ic('next')}</a>` : ''}${notes(d)}${back}</main>${tabs('today')}`;
+<a class="card" href="#/new/${d}/week/speak"><span class="small">${t('weekly')}</span><span class="q">${esc(q)}</span></a>${d === P.LAST ? `<a class="card row" href="#/lookback"><b>${t('lookback')}</b>${ic('next')}</a>` : ''}${d === now() ? remCard() : ''}${notes(d)}${back}</main>${tabs('today')}`;
 };
 V.plan = m => {
   const a = P.monday(m), b = P.addDays(a, 6), days = Array.from({ length: 7 }, (_, i) => P.addDays(a, i)).filter(x => x >= P.FIRST && x <= P.LAST), T = now(), C = ['#e7e8a9', '#e7e8a9', '#ebbdb8', '#aed2f1', '#aed2f1', '#fad09c', '#fad09c'];
@@ -93,7 +95,7 @@ const about = e => e.k === 'week' ? plan.week(e.d).r[L()] : plan.refs(plan.day(e
 const card = e => `<a class="en${e.k === 'week' ? ' w' : ''}" href="#/entry/${esc(e.id)}"><span style="font-size:14px">${P.longDate(e.d, L())}</span><span class="t">${esc(e.text)}</span><span class="small">${esc(about(e))}</span></a>`;
 V.journal = () => {
   const d = now(), k = P.dow(d) ? 'day' : 'week';
-  return `<main class="pg"><div class="row"><h1 tabindex="-1">${t('journal')}</h1><div style="margin-right:-12px">${gear()}</div></div><p class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px">${ic('lock', 18)}${t('saved')}</p>
+  return `<main class="pg"><div class="row"><h1 tabindex="-1">${t('journal')}</h1><div style="margin-right:-12px">${gear()}</div></div><p class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px">${ic('lock', 18)}${t(synced() ? 'savedSync' : 'saved')}</p>
 <div class="btns">${lnk(t('speak'), `#/new/${d}/${k}/speak`, { i: 'mic' })}${lnk(t('write'), `#/new/${d}/${k}/type`, { c: 'cream', i: 'journal' })}</div>${d >= '2027-12-26' ? `<a class="card row" href="#/lookback"><b>${t('lookback')}</b>${ic('next')}</a>` : ''}<div style="margin-top:20px">${list.length ? list.map(card).join('') : `<p class="small">${t('noEntries')}</p>`}</div></main>${tabs('journal')}`;
 };
 V.lookback = () => {
@@ -149,7 +151,7 @@ const au = new Audio(); au.preload = 'none';
 const A = { d: '', zh: false, list: [], i: 0 };
 const track = ([b, c]) => `https://audio.bible.helloao.org/api/${A.zh ? 'cmn_cuv' : 'BSB'}/${b}/${c}/audio/${A.zh ? 'mandarin' : 'souer'}.mp3`;
 const trackName = ([b, c]) => plan.chapters(b) === 1 ? plan.name(b, L()) : `${!L() && b === 'PSA' ? 'Psalm' : plan.name(b, L())} ${c}`;
-function cue(d, zh) { if (A.d === d && A.zh === zh) return; au.pause(); Object.assign(A, { d, zh, list: plan.chaptersIn(plan.day(d)), i: 0 }); au.removeAttribute('src'); }
+function cue(d, zh) { if (A.d === d && A.zh === zh) { A.v = S.version; return; } au.pause(); Object.assign(A, { d, zh, v: S.version, list: plan.chaptersIn(plan.day(d)), i: 0 }); au.removeAttribute('src'); }
 function playAt(i) {
   A.i = i; au.src = track(A.list[i]); au.play().catch(e => { if (e.name !== 'AbortError') toast(t('audioFail')); });
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: trackName(A.list[i]), artist: t('app'), artwork: [{ src: '/icons/512.png', sizes: '512x512' }] });
@@ -165,8 +167,8 @@ au.addEventListener('ended', () => { if (A.i + 1 < A.list.length) playAt(A.i + 1
 if ('mediaSession' in navigator) for (const [k, f] of [['play', toggle], ['pause', toggle], ['nexttrack', skip], ['seekbackward', () => { au.currentTime = Math.max(0, au.currentTime - 15); }]]) try { navigator.mediaSession.setActionHandler(k, f); } catch { /* not on this phone */ }
 
 // Group shelf
-async function api(path, method = 'GET', data) {
-  const r = await fetch('/api/' + path, { method, headers: data ? { 'content-type': 'application/json' } : {}, body: data && JSON.stringify(data) });
+async function api(path, method = 'GET', data, token) {
+  const r = await fetch('/api/' + path, { method, headers: { ...(data && { 'content-type': 'application/json' }), ...(token && { authorization: 'Bearer ' + token }) }, body: data && JSON.stringify(data) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'server'), { status: r.status }); return j;
 }
 const why = e => t(e.status === 404 ? 'badCode' : e.status ? 'serverBad' : 'offline');
@@ -187,14 +189,72 @@ async function loadShelf() {
 
 V.install = () => `<header class="hero low">${sea()}<div><h1 tabindex="-1" style="max-width:280px">${t('installTitle')}</h1></div></header><main class="body" style="padding-top:20px;padding-bottom:32px">${installEvent ? btn(t('installBtn'), 'install', { c: 'lime', i: 'down' }) : `<p><b>${t(ios ? 'iosHow' : 'androidHow')}</b></p><ol class="st">${(ios ? [['ios1', 'share'], ['ios2', 'plus'], ['ios3', 'today']] : [['and1', 'dots'], ['and2', 'plus'], ['ios3', 'today']]).map(([k, i], n) => `<li><span class="n">${n + 1}</span><span class="t">${t(k)}</span><span class="i">${ic(i, 26)}</span></li>`).join('')}</ol>`}<p class="small" style="margin:18px 0 22px">${t('installWhy')}</p>${btn(t(installEvent ? 'skip' : 'continue'), 'installDone', { c: installEvent ? 'line' : '' })}</main>`;
 const radios = (name, opts, on) => opts.map(([v, a, b]) => `<label class="opt"><input type="radio" name="${name}" value="${v}"${v === on ? ' checked' : ''}><span><b>${a}</b><span class="small">${b}</span></span></label>`).join('');
-V.setup = () => `<main class="pg nt setup"><h1 tabindex="-1">${t('setup')}</h1><fieldset><legend>${t('language')}</legend>${seg('lang', [['en', 'English'], ['hans', '简体'], ['hant', '繁體']], S.lang, 'w')}</fieldset><fieldset><legend>${t('version')}</legend>${radios('version', [['ESV', 'ESV', t('esv')], ['NIV', 'NIV', t('niv')], ['CUV', '和合本', t('cuv')]], S.version)}</fieldset><fieldset><legend>${t('openIn')}</legend>${radios('dest', [['bg', 'Bible Gateway', t('bgSub')], ['yv', 'YouVersion', t('yvSub')], ['app', t('inApp'), t('inAppSub')]], S.dest)}</fieldset><div style="height:24px"></div>${btn(t('continue'), 'setupDone')}</main>`;
+V.setup = () => `<main class="pg nt setup"><h1 tabindex="-1">${t('setup')}</h1><fieldset><legend>${t('language')}</legend>${seg('lang', [['en', 'English'], ['hans', '简体'], ['hant', '繁體']], S.lang, 'w')}</fieldset><fieldset><legend>${t('version')}</legend>${radios('version', [['ESV', 'ESV', t('esv')], ['NIV', 'NIV', t('niv')], ['CUV', '和合本', t('cuv')], ['CNV', t('cnvName'), t('cnv')]], S.version)}</fieldset><fieldset><legend>${t('openIn')}</legend>${radios('dest', [['bg', 'Bible Gateway', t('bgSub')], ['yv', 'YouVersion', t('yvSub')], ['app', t('inApp'), t('inAppSub')]], S.dest)}</fieldset><div style="height:24px"></div>${btn(t('continue'), 'setupDone')}<div class="btns">${lnk(t('syncHave'), '#/join', { c: 'line' })}</div></main>`;
+// Reminder: chosen days and time, always set by the person
+const WEEK = [1, 2, 3, 4, 5, 6, 0], dayName = (i, long) => long ? new Intl.DateTimeFormat(HTML[L()], { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2027, 0, 3 + i)) : P.shortDay('2027-01-0' + (3 + i), L());
+const clock = s => new Intl.DateTimeFormat(['en-GB', 'zh-Hans', 'zh-Hant'][L()], { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' }).format(Date.UTC(2027, 0, 3, ...s.split(':').map(Number)));
+const remText = r => `${r.days.length === 7 ? t('everyDay') : WEEK.filter(i => r.days.includes(i)).map(i => dayName(i)).join(L() ? '、' : ', ')}${L() ? ' ' : ', '}${clock(r.time)}`;
+const canPush = () => 'PushManager' in window && 'Notification' in window;
+const remCard = () => S.ready && !S.reminder && !S.remAsked && config?.push && canPush() && Notification.permission !== 'denied' && Object.keys(ticks).length > 1 ? `<section class="card"><b>${t('daily')}</b><p class="small">${t('remWhat')}</p><div class="btns">${btn(t('remSet'), 'remOpen', { c: 'lime' })}${btn(t('notNow'), 'remNo', { c: 'alt' })}</div></section>` : '';
+V.reminder = () => {
+  const r = view.r ??= S.reminder ? { time: S.reminder.time, days: [...S.reminder.days] } : { time: '07:30', days: [...WEEK] };
+  return `<main class="pg nt"><button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button><h1 tabindex="-1">${t('daily')}</h1><p style="margin:12px 0 0">${t('remWhat')}</p>${canPush() ? `<h2 class="small" id="remDays" style="margin:26px 0 8px;font-family:var(--sans)">${t('days')}</h2><div class="seg w dd" role="group" aria-labelledby="remDays">${WEEK.map(i => `<button type="button" data-act="remDay" data-v="${i}" aria-pressed="${r.days.includes(i)}" aria-label="${dayName(i, true)}">${dayName(i)}</button>`).join('')}</div>
+<label class="it" style="margin-top:18px"><span>${t('time')}</span><input type="time" id="remTime" value="${r.time}"></label><div class="btns" style="margin-top:26px">${btn(t(S.reminder ? 'save' : 'remOn'), 'remSave', { off: view.wait || !r.days.length })}</div>${S.reminder ? `<div class="btns">${btn(t('remOff'), 'remOff', { c: 'line' })}</div>` : ''}` : `<p class="note" style="margin-top:22px">${t('remInstall')}</p>${standalone() || !phone ? '' : `<div class="btns">${lnk(t('installTitle'), '#/install')}</div>`}`}</main>`;
+};
 V.settings = () => {
   const sel = (k, label, opts) => `<label class="it"><span>${label}</span><select data-set="${k}">${opts.map(([v, l]) => `<option value="${v}"${String(S[k]) === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   const line = (label, act) => `<button type="button" class="it" data-act="${act}"><span>${label}</span>${ic('next', 18)}</button>`;
-  return `<main class="pg nt set"><button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button><h1 tabindex="-1">${t('settings')}</h1><h2>${t('reading')}</h2>${sel('version', t('version'), [['ESV', 'ESV'], ['NIV', 'NIV'], ['CUV', '和合本']])}${sel('dest', t('openIn'), [['bg', 'Bible Gateway'], ['yv', 'YouVersion'], ['app', t('inApp')]])}${sel('lang', t('language'), [['en', 'English'], ['hans', '简体中文'], ['hant', '繁體中文']])}${sel('size', t('textSize'), [0, 1, 2].map(i => [i, t('sz' + i)]))}${sel('theme', t('appearance'), ['auto', 'light', 'dark'].map(k => [k, t(k)]))}
-<h2>${t('reminders')}</h2>${config?.push ? `<label class="it"><span>${t('daily')}</span><select data-set="remOn"><option value="0">${t('off')}</option><option value="1"${S.reminder ? ' selected' : ''}>${t('on')}</option></select></label>${S.reminder ? `<label class="it"><span>${t('time')}</span><input type="time" data-set="remTime" value="${S.reminder}"></label>` : ''}` : ''}<a class="it" href="webcal://${location.host}/plan-${S.lang}.ics"><span>${t('calendar')}</span>${ic('next', 18)}</a>
-<h2>${t('yourJournal')}</h2>${line(t('backup'), 'backup')}${line(t('restore'), 'restore')}<input type="file" id="file" accept="application/json,.json" hidden>${line(t('wipe'), 'wipe')}<p class="small" style="margin-top:14px">${t('localNote')}</p>${standalone() || !phone ? '' : `<div class="btns">${lnk(t('installTitle'), '#/install', { c: 'cream' })}</div>`}<p class="small" style="margin-top:22px">${t('appVersion')} ${esc(version)}</p></main>`;
+  return `<main class="pg nt set"><button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button><h1 tabindex="-1">${t('settings')}</h1><h2>${t('reading')}</h2>${sel('version', t('version'), [['ESV', 'ESV'], ['NIV', 'NIV'], ['CUV', '和合本'], ['CNV', t('cnvName')]])}${sel('dest', t('openIn'), [['bg', 'Bible Gateway'], ['yv', 'YouVersion'], ['app', t('inApp')]])}${sel('lang', t('language'), [['en', 'English'], ['hans', '简体中文'], ['hant', '繁體中文']])}${sel('size', t('textSize'), [0, 1, 2].map(i => [i, t('sz' + i)]))}${sel('theme', t('appearance'), ['auto', 'light', 'dark'].map(k => [k, t(k)]))}
+<h2>${t('reminders')}</h2>${config?.push ? `<a class="it" href="#/reminder"><span>${t('daily')}</span><span class="small" style="display:flex;gap:8px;align-items:center;margin-left:auto;text-align:right">${S.reminder ? remText(S.reminder) : t('off')}${ic('next', 18)}</span></a>` : ''}<a class="it" href="webcal://${location.host}/plan-${S.lang}.ics"><span>${t('calendar')}</span>${ic('next', 18)}</a>
+<h2>${t('yourJournal')}</h2><a class="it" href="#/sync"><span>${t('sync')}</span><span class="small" style="display:flex;gap:8px;align-items:center;margin-left:auto">${t(sy ? 'on' : 'off')}${ic('next', 18)}</span></a>${line(t('backup'), 'backup')}${line(t('restore'), 'restore')}<input type="file" id="file" accept="application/json,.json" hidden>${line(t('wipe'), 'wipe')}${sy ? '' : `<p class="small" style="margin-top:14px">${t('localNote')}</p>`}${standalone() || !phone ? '' : `<div class="btns">${lnk(t('installTitle'), '#/install', { c: 'cream' })}</div>`}<p class="small" style="margin-top:22px">${t('appVersion')} ${esc(version)}</p></main>`;
 };
+
+// ---- syncing between one person's phones
+let sy = null, syOff = null, syErr = '', syTimer, syBusy = null, syAgain = false; // syOff: turned off here, kept so it can go on where it stopped
+const synced = () => !!sy?.made && !syErr && !Sy.dirty(sy, { settings: S, ticks, entries: list }).length;
+const reload = async () => { const a = await DB.all(), x = await DB.get('sync'); if (a.settings.lang) S = { ...DEFAULTS, ...a.settings }; ticks = a.ticks; list = a.entries; sy = x && !x.off ? x : null; syOff = x?.off ? x : null; };
+V.sync = () => {
+  const back = `<button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button>`;
+  if (!sy) return `<main class="pg nt">${back}<h1 tabindex="-1">${t('sync')}</h1><p style="margin:14px 0 0">${t('syncWhat')}</p><p class="small" style="margin:10px 0 0">${t('syncPrivate')}</p>
+<div class="btns" style="margin-top:28px">${syOff ? btn(t('syncBack'), 'syncBack', { off: view.wait }) : btn(t('syncStart'), 'syncStart', { off: view.wait })}</div><div class="btns">${lnk(t('syncHave'), '#/join')}</div>${Sy.canPasskey() && !syOff ? `<p class="small" style="margin-top:14px">${t('syncStartNote')}</p>` : ''}<p role="alert" style="margin-top:14px">${esc(view.err || '')}</p></main>`;
+  const when = sy.last ? t('syncLast', { t: new Intl.DateTimeFormat(['en-GB', 'zh-Hans', 'zh-Hant'][L()], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(sy.last) }) : t('syncWait');
+  return `<main class="pg nt">${back}<h1 tabindex="-1">${t('syncOn')}</h1><p role="status" style="margin-top:12px">${syErr ? esc(syErr) : when}</p><p class="small" style="margin-top:8px">${t('syncPrivate')}</p>
+${view.show || !sy.pass ? `<section class="card"><span class="small">${t('syncCode')}</span><p style="font:600 19px/1.6 ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${sy.code.replaceAll('-', '-<wbr>')}</p><p class="small">${t('syncKeep')}</p><div class="btns">${btn(t('copy'), 'syncCopy', { c: 'lime' })}${btn(t('share'), 'syncShare', { c: 'alt', i: 'share' })}</div></section>` : `<div class="btns">${btn(t('syncShow'), 'syncShow', { c: 'cream' })}</div>`}
+<div class="btns">${btn(t('syncNow'), 'syncNow', { c: 'cream' })}</div>${!sy.pass && Sy.canPasskey() ? `<div class="btns">${btn(t('syncAddPass'), 'syncAddPass', { c: 'cream' })}</div>` : ''}<div class="btns" style="margin-top:30px">${btn(t('syncStop'), 'syncStop', { c: 'line' })}</div><div class="btns">${btn(t('syncDel'), 'syncDel', { c: 'line' })}</div></main>`;
+};
+V.join = () => `<main class="pg nt"><button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button><h1 tabindex="-1">${t('syncHave')}</h1>
+${Sy.canPasskey() ? `<div class="btns">${btn(t('syncPass'), 'syncPass', { off: view.wait })}</div>` : ''}<label for="scode" class="small" style="display:block;margin:22px 0 8px">${t('syncCode')}</label><input id="scode" class="in" maxlength="400" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(view.code || '')}"><div class="btns">${btn(t('syncGo'), 'syncJoin', { c: 'cream', off: view.wait })}</div><p role="alert" style="margin-top:14px">${esc(view.err || '')}</p></main>`;
+const later = (ms = 2500) => { if (!sy) return; clearTimeout(syTimer); syTimer = setTimeout(() => syncNow(), ms); };
+function syncNow() { // one at a time; a change made during a pass gets another pass
+  if (!sy) return Promise.resolve(); if (syBusy) { syAgain = true; return syBusy; }
+  clearTimeout(syTimer);
+  return syBusy = pass().finally(() => { syBusy = null; if (syAgain) { syAgain = false; later(400); } });
+}
+async function pass() {
+  let got = false; const was = synced();
+  const change = async fn => { const r = await DB.change(fn); if (r) { got ||= !!r.put.length || !!r.del.length || !Sy.same(r.ticks, ticks) || !Sy.same(Sy.mine(r.settings), Sy.mine(S)); await reload(); } return r; }; // what is on screen and in memory always follows what is stored
+  const go1 = () => Sy.run({ store: { state: () => DB.get('sync'), read: DB.all, change }, send: (b, token) => api('sync', 'POST', b, token), pushOnly: !!view.e, busy: () => !!view.e });
+  try { await (navigator.locks ? navigator.locks.request('sync', go1) : go1()); syErr = ''; } catch (e) {
+    if (e.status === 404 && sy?.made) { await endSync(true); toast(t('syncGone')); got = true; }
+    else { syErr = e.status ? t(e.status === 413 ? 'syncFull' : 'syncFail') : navigator.onLine ? t('syncFail') : t('syncWait'); console.warn('sync', e); }
+  }
+  const here = current[0];
+  if (here === 'sync' || (got && ['day', 'plan', 'journal', 'lookback', 'settings'].includes(here)) || (here === 'journal' && was !== synced())) draw(false);
+}
+async function endSync(gone) { clearTimeout(syTimer); const x = sy; sy = null; syErr = ''; if (!view.e) view = {}; syOff = { ...(gone ? { ...Sy.fresh(Sy.fromCode(x.code)), pass: x.pass } : x), off: true }; await DB.set('sync', syOff); }
+async function beginSync(secret, pass1) { const st = Sy.fresh(secret); st.pass = pass1; await DB.mod('settings', s => s ?? S); await DB.set('sync', st); await reload(); view = { show: true }; draw(); await syncNow(); }
+// Checks the online copy is there before this phone joins it
+async function joinSync(secret, pass1) {
+  const v = view, code = Sy.toCode(secret); v.err = ''; v.wait = true; draw(false);
+  try {
+    await api('sync', 'POST', { since: 0, put: [] }, (await Sy.keys(secret)).token);
+    const again = syOff?.code === code; if (!again && (list.length || Object.keys(ticks).length) && !await ask(t('syncMix'), t('continue'))) { v.wait = false; if (view === v) draw(false); return; }
+    const first = !S.ready, st = again ? { ...syOff } : { ...Sy.fresh(secret), made: true }; delete st.off; st.pass ||= pass1;
+    await DB.mod('settings', s => s ?? S); await DB.set('sync', st); await reload(); await syncNow(); await save({ ready: true });
+    if (S.dest === 'app') fetchBible(); first ? location.replace('#/') : location.replace('#/sync');
+  } catch (e) { v.wait = false; v.err = e.status === 404 ? t('syncNone') : why(e); if (view === v) draw(false); }
+}
+const passName = () => `Bible 2027, ${P.longDate(P.iso(new Date()), 0)} ${new Date().toTimeString().slice(0, 5)}`;
 
 // ---- drawing and routes
 let current = ['day'];
@@ -221,7 +281,7 @@ async function leaveEntry() { // keeps what was typed if the person walks away m
 const readBox = () => { const b = $('#entry'); if (b && view.e && b.value !== view.e.text) { view.e.text = b.value; view.dirty = true; } };
 async function persist(e) {
   const u = Date.now(), x = { id: e.id, d: e.d, k: e.k, text: e.text.trim(), c: e.c || u, u };
-  try { await DB.putEntry(x); e.c = x.c; view.dirty = false; list = await DB.entries(); navigator.storage?.persist?.().catch(() => {}); return true; } catch { toast(t('saveFail')); return false; }
+  try { view.dirty = false; await DB.putEntry(x); e.c = x.c; list = await DB.entries(); later(); navigator.storage?.persist?.().catch(() => {}); return true; } catch { view.dirty = true; toast(t('saveFail')); return false; }
 }
 async function entryView(e, mode) {
   const v = view = { e, mode, have: false }; show('entry');
@@ -231,15 +291,17 @@ async function entryView(e, mode) {
 async function route() {
   await leaveEntry();
   const [, a = '', b, c, d] = location.hash.split('/'); view = {};
-  if (!S.ready && !['install', 'setup'].includes(a)) return go(phone && !standalone() && !S.seenInstall ? '#/install' : '#/setup');
+  later(600);
+  if (!S.ready && !['install', 'setup', 'join'].includes(a)) return go(phone && !standalone() && !S.seenInstall ? '#/install' : '#/setup');
   if (a === 'day' && P.isDate(b)) return show('day', b);
   if (a === 'plan') return show('plan', now());
   if (a === 'journal') return show('journal');
   if (a === 'lookback') return show('lookback');
   if (a === 'group') { view.code = pendingCode; show('group'); return loadShelf(); }
   if (a === 'settings') { show('settings'); if (!config) { const v = view; config = await api('config').catch(() => null); if (view === v && config) draw(false); } return; }
-  if (a === 'install' || a === 'setup') return show(a);
-  if (a === 'read' && P.isDate(b) && plan.day(b).length) { view.zh = A.d === b ? A.zh : S.version === 'CUV'; cue(b, view.zh); show('read', b); return loadText(); }
+  if (a === 'reminder') { show('reminder'); if (!config) config = await api('config').catch(() => null); return; }
+  if (['install', 'setup', 'sync', 'join'].includes(a)) return show(a);
+  if (a === 'read' && P.isDate(b) && plan.day(b).length) { view.zh = A.d === b && (A.v === S.version || !au.paused) ? A.zh : zhText(); cue(b, view.zh); show('read', b); return loadText(); }
   if (a === 'new' && P.isDate(b)) return entryView({ id: crypto.randomUUID(), d: b, k: c === 'week' ? 'week' : 'day', text: '' }, d === 'type' ? 'type' : 'idle');
   if (a === 'entry') { const e = list.find(x => x.id === b); if (e) return entryView({ ...e }, 'type'); return go('#/journal'); }
   if (a === 'share') { const e = list.find(x => x.id === b); if (e) return show('share', e); return go('#/journal'); }
@@ -248,8 +310,8 @@ async function route() {
 
 // ---- actions
 const X = {
-  async tick(v) { const [d, i] = v.split(','), n = +i, s = new Set(ticks[d]); s.has(n) ? s.delete(n) : s.add(n); ticks[d] = [...s].sort(); if (!s.size) delete ticks[d]; draw(false); try { await DB.set('ticks', ticks); } catch { toast(t('saveFail')); } },
-  listen(d) { cue(d, S.version === 'CUV'); playAt(A.i); go('#/read/' + d); },
+  async tick(v) { const [d, i] = v.split(','), n = +i, s = new Set(ticks[d]), on = !s.has(n), put = all => { const x = new Set(all?.[d]); on ? x.add(n) : x.delete(n); const o = { ...all, [d]: [...x].sort() }; if (!x.size) delete o[d]; return o; }; ticks = put(ticks); draw(false); try { ticks = await DB.mod('ticks', put); later(); } catch { toast(t('saveFail')); } },
+  listen(d) { cue(d, zhText()); playAt(A.i); go('#/read/' + d); },
   week(d) { current = ['plan', d]; draw(false); scrollTo(0, 0); },
   histBack() { history.length > 1 ? history.back() : go('#/'); },
   toggle, skip, rew() { au.currentTime = Math.max(0, au.currentTime - 15); },
@@ -278,7 +340,7 @@ const X = {
   closeEntry() { X.histBack(); },
   async saveEntry() { readBox(); if (!view.e.text.trim()) return $('#entry').focus(); if (await persist(view.e)) { view = {}; location.replace('#/journal'); toast(t('saved')); } },
   async shareEntry() { readBox(); if (!view.e.text.trim()) return $('#entry').focus(); if (await persist(view.e)) { const id = view.e.id; view = {}; history.replaceState(null, '', '#/entry/' + id); go('#/share/' + id); } },
-  async delEntry() { const e = view.e; if (!await ask(t('delEntry'), t('delete'), { bad: true })) return; await DB.delEntry(e.id); list = await DB.entries(); view = {}; location.replace('#/journal'); },
+  async delEntry() { const e = view.e; if (!await ask(t('delEntry'), t('delete'), { bad: true })) return; await DB.delEntry(e.id); later(); list = await DB.entries(); view = {}; location.replace('#/journal'); },
   async sendShare() { const m = $('#msg').value.trim(); if (m) await send({ text: m }); },
   // group
   async join() { const c = $('#code').value.trim().toUpperCase(); if (!c) return $('#code').focus(); try { shelf = await api('group/' + encodeURIComponent(c)); await save({ group: shelf.code }); pendingCode = ''; draw(false); } catch (e) { toast(why(e)); } },
@@ -295,8 +357,32 @@ const X = {
   },
   invite() { send({ text: t('inviteText', { c: S.group }), url: `${location.origin}/?g=${S.group}` }); },
   async leave() { if (await ask(t('leaveAsk'), t('leave'))) { shelf = null; await save({ group: null }); DB.del('shelf').catch(() => {}); draw(); } },
+  // reminder
+  remOpen() { save({ remAsked: true }); go('#/reminder'); }, async remNo() { await save({ remAsked: true }); draw(false); },
+  remDay(v) { const d = view.r.days, i = +v; view.r.days = d.includes(i) ? d.filter(x => x !== i) : [...d, i]; draw(false); },
+  async remSave() {
+    const v = view, r = { time: $('#remTime').value || v.r.time, days: [...v.r.days].sort() }; v.r.time = r.time; const ask1 = setPush(r); v.wait = true; draw(false); // the phone's own question must come straight from the tap
+    try { if (await ask1) { await save({ reminder: r, remAsked: true }); toast(remText(r)); } } catch (e) { toast(e.status === undefined && navigator.onLine ? t('serverBad') : why(e)); }
+    v.wait = false; if (view === v) draw(false);
+  },
+  async remOff() { try { await dropPush(); } catch { /* the phone side is off either way */ } await save({ reminder: null }); draw(false); },
+  // sync. The passkey calls come first, while the tap still counts.
+  async syncStart() {
+    const secret = Sy.newSecret(); let id = '';
+    if (Sy.canPasskey()) try { id = await Sy.savePasskey(secret, passName()); } catch { if (!await ask(t('syncUseCode'), t('syncUse'))) return; }
+    await beginSync(secret, id);
+  },
+  async syncBack() { const st = { ...syOff }; delete st.off; await DB.set('sync', st); await reload(); draw(); await syncNow(); },
+  async syncPass() { let s; try { s = await Sy.readPasskey(); } catch { view.err = t('syncNoPass'); return draw(false); } await joinSync(s, 'yes'); },
+  async syncJoin() { view.code = $('#scode').value; const s = Sy.fromCode(view.code); if (!s) { view.err = t('syncBad'); return draw(false); } await joinSync(s); },
+  syncShow() { view.show = true; draw(false); }, async syncNow() { await syncNow(); },
+  async syncCopy() { try { await navigator.clipboard.writeText(sy.code); toast(t('copied')); } catch { /* the code can be selected by hand */ } },
+  syncShare() { send({ text: `${t('syncCode')}: ${sy.code}\n${t('syncMine')}` }); },
+  async syncAddPass() { try { const id = await Sy.savePasskey(Sy.fromCode(sy.code), passName()); await DB.change(a => ({ ...a, state: { ...a.state, pass: id }, put: [], del: [] })); await reload(); toast(t('syncPassSaved')); draw(false); } catch { toast(t('syncPassNo')); } },
+  async syncStop() { if (await ask(t('syncStopAsk'), t('turnOff'))) { await endSync(); draw(); } },
+  async syncDel() { if (!await ask(t('syncDelAsk'), t('delete'), { bad: true })) return; try { await api('sync', 'DELETE', null, (await Sy.keys(Sy.fromCode(sy.code))).token); await endSync(true); draw(); } catch (e) { toast(why(e)); } },
   // setup and settings
-  async lang(v) { await save({ lang: v, stt: null, version: v === 'en' ? (S.version === 'CUV' ? 'ESV' : S.version) : (S.lang === 'en' ? 'CUV' : S.version) }); draw(false); },
+  async lang(v) { await save({ lang: v, stt: null, version: v === 'en' ? (zhText() ? 'ESV' : S.version) : (S.lang === 'en' ? 'CUV' : S.version) }); draw(false); },
   async install() { installEvent?.prompt(); await installEvent?.userChoice; installEvent = null; await save({ seenInstall: true }); go('#/setup'); },
   async installDone() { await save({ seenInstall: true }); go(S.ready ? '#/' : '#/setup'); },
   async setupDone() { await save({ ready: true }); if (S.dest === 'app') fetchBible(); location.replace(pendingCode ? '#/group' : '#/'); },
@@ -306,7 +392,9 @@ const X = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   },
   restore() { $('#file').click(); },
-  async wipe() { if (!await ask(t('wipeAsk'), t('wipe'), { bad: true })) return; await dropPush().catch(() => {}); await DB.wipe(); await Sp.forget().catch(() => {}); await caches.delete('bible-v1').catch(() => {}); location.replace('/'); location.reload(); },
+  async wipe() {
+    if (sy) await syncNow(); // so the question can say truthfully whether everything is online
+    if (!await ask(t(sy ? synced() ? 'wipeSync' : 'wipePart' : 'wipeAsk'), t('wipe'), { bad: true })) return; await syBusy; sy = null; await dropPush().catch(() => {}); await DB.wipe(); await Sp.forget().catch(() => {}); await caches.delete('bible-v1').catch(() => {}); location.replace('/'); location.reload(); },
 };
 const entryCheck = async () => { const v = view; v.have = await Sp.downloaded(sttLang()); if (!v.have) v.mb = await Sp.sizeMB(sttLang()).catch(() => 0); if (view === v && v.mode === 'idle') draw(false); };
 function meter(v) { const b = document.querySelectorAll('.bars i'); if (view !== v || v.mode !== 'rec' || !b.length) return; const q = Math.min(1, Sp.volume() * 9); b.forEach((x, i) => { x.style.height = 8 + 80 * q * (.35 + .65 * Math.abs(Math.sin(i * 1.7 + performance.now() / 180))) + 'px'; }); setTimeout(() => meter(v), 110); }
@@ -314,16 +402,17 @@ async function send(data) {
   if (navigator.share) { try { return await navigator.share(data); } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText([data.text, data.url].filter(Boolean).join('\n')); toast(t('copied')); } catch { /* the text is on screen to copy by hand */ }
 }
-const fetchBible = () => bible(S.version === 'CUV' ? (S.lang === 'hant' ? 'hant' : 'hans') : 'en').catch(() => {});
+const fetchBible = () => bible(zhText() ? (S.lang === 'hant' ? 'hant' : 'hans') : 'en').catch(() => {});
 
 // ---- reminders
 const key = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-async function setPush(time) {
+async function setPush({ time, days }) {
   if (!('PushManager' in window) || !('Notification' in window)) { toast(t('remInstall')); return false; }
-  if (await Notification.requestPermission() !== 'granted') { toast(t('remDenied')); return false; }
+  const permitted = await Notification.requestPermission(); config ??= await api('config');
+  if (permitted !== 'granted') { toast(t('remDenied')); return false; }
   const reg = await navigator.serviceWorker.ready, [h, m] = time.split(':').map(Number);
   const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(config.push) });
-  await api('push', 'POST', { endpoint: sub.endpoint, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, minute: h * 60 + m });
+  await api('push', 'POST', { endpoint: sub.endpoint, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, minute: h * 60 + m, days: days.reduce((a, i) => a | 1 << i, 0) });
   return true;
 }
 async function dropPush() { const s = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription(); if (s) { await api('push', 'DELETE', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } }
@@ -333,14 +422,9 @@ document.addEventListener('input', e => { if (e.target.id === 'entry' && view.e)
 document.addEventListener('change', async e => {
   const el = e.target, k = el.dataset.set;
   if (el.type === 'radio') { await save({ [el.name]: el.value }); return; }
-  if (el.id === 'file') { const f = el.files[0]; el.value = ''; if (!f) return; const b = DB.readBackup(await f.text()); if (!b) return toast(t('badFile')); try { const r = await DB.restore(b, ticks); ticks = r.ticks; list = await DB.entries(); toast(t('restored', { n: r.n })); } catch { toast(t('saveFail')); } return; }
+  if (el.id === 'file') { const f = el.files[0]; el.value = ''; if (!f) return; const b = DB.readBackup(await f.text()); if (!b) return toast(t('badFile')); try { const r = await DB.restore(b); ticks = r.ticks; list = await DB.entries(); later(); toast(t('restored', { n: r.n })); } catch { toast(t('saveFail')); } return; }
+  if (el.id === 'remTime') { if (el.value) view.r.time = el.value; return; }
   if (!k) return;
-  if (k === 'remOn' || k === 'remTime') {
-    const time = k === 'remTime' ? el.value : el.value === '1' ? '07:30' : null;
-    if (k === 'remTime' && !time) return;
-    try { if (time) { if (await setPush(time)) await save({ reminder: time }); } else { await dropPush(); await save({ reminder: null }); } } catch (x) { toast(x.status === undefined && navigator.onLine ? t('serverBad') : why(x)); }
-    return draw(false);
-  }
   await save({ [k]: k === 'size' ? +el.value : el.value }); if (k === 'lang') S.stt = null; if (k === 'dest' && el.value === 'app') fetchBible(); draw(false);
 });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (current[0] === 'install') draw(false); });
@@ -348,10 +432,12 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => boot
 // A phone may keep the app open overnight: move to the new day when it comes back
 let lastNow;
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { if (view.e) { readBox(); if (view.dirty && view.e.text.trim()) persist(view.e); } return; }
-  if (!booted) return; const d = now(); if (lastNow !== d) { lastNow = d; if (current[0] === 'day' || current[0] === 'plan') route(); }
+  if (document.visibilityState === 'hidden') { if (view.e) { readBox(); if (view.dirty && view.e.text.trim()) persist(view.e).then(syncNow); } else if (sy) syncNow(); return; }
+  if (!booted) return; if (!view.e) reload().then(() => { if (['day', 'plan', 'journal', 'lookback'].includes(current[0])) draw(false); }); later(100); const d = now(); if (lastNow !== d) { lastNow = d; if (current[0] === 'day' || current[0] === 'plan') route(); }
   navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});
 });
+
+addEventListener('online', () => later(500));
 
 let pendingCode = '';
 async function boot() {
@@ -360,7 +446,7 @@ async function boot() {
   plan = new P.Plan(p); text = i; version = v.version;
   const q = new URLSearchParams(location.search).get('g'); if (q && /^[2-9A-Z]{10}$/i.test(q)) pendingCode = q.toUpperCase(); if (location.search) history.replaceState(null, '', '/' + location.hash);
   try {
-    const s = await DB.get('settings'); ticks = await DB.get('ticks') || {}; list = await DB.entries();
+    const s = await DB.get('settings'); ticks = await DB.get('ticks') || {}; await reload();
     if (s) S = { ...DEFAULTS, ...s };
     else { const n = (navigator.language || 'en').toLowerCase(); if (n.startsWith('zh')) { S.lang = /hant|tw|hk|mo/.test(n) ? 'hant' : 'hans'; S.version = 'CUV'; } }
   } catch (e) { console.error(e); setTimeout(() => toast(t('saveFail')), 500); }
@@ -374,6 +460,6 @@ async function boot() {
     let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload(); } });
     navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'today') go('#/'); });
   }
-  if (S.reminder && Notification?.permission === 'granted') api('config').then(c => { config = c; if (c.push) return setPush(S.reminder); }).catch(() => {}); // keeps the time zone and address current
+  if (canPush() && (S.reminder || !S.remAsked)) api('config').then(c => { config = c; if (S.reminder) { if (c.push && Notification.permission === 'granted') return setPush(S.reminder); } else if (current[0] === 'day' && remCard()) draw(false); }).catch(() => {}); // keeps the time zone and address current
 }
 boot().catch(e => { console.error(e); app.innerHTML = '<main class="pg"><h1>Bible in 1 Year 2027</h1><p style="margin-top:16px">The app could not start. Check your connection and reload.<br>应用无法启动。请检查网络后重新加载。</p></main>'; });

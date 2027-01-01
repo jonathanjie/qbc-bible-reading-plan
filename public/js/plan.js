@@ -58,8 +58,8 @@ export class Plan {
   }
 }
 
-const BG = { ESV: 'ESV', NIV: 'NIV', CUV: ['CUVMPS', 'CUVMPS', 'CUVMPT'] };
-const YV = { ESV: [59, 'ESV'], NIV: [111, 'NIV'], CUV: [[48, 'CUNPSS'], [48, 'CUNPSS'], [46, 'CUNP']] };
+const BG = { ESV: 'ESV', NIV: 'NIV', CUV: ['CUVMPS', 'CUVMPS', 'CUVMPT'], CNV: ['CNVS', 'CNVS', 'CNVT'] };
+const YV = { ESV: [59, 'ESV'], NIV: [111, 'NIV'], CUV: [[48, 'CUNPSS'], [48, 'CUNPSS'], [46, 'CUNP']], CNV: [[41, 'CNVS'], [41, 'CNVS'], [40, 'CNV']] };
 const pick = (v, L) => Array.isArray(v) && Array.isArray(v[0]) || (Array.isArray(v) && v.length === 3) ? v[L] : v;
 // Bible Gateway takes English book names for every version, and several passages on one page
 export function gateway(plan, rs, version, L) {

@@ -5,13 +5,15 @@ export function pushHostOk(endpoint) {
   try { const u = new URL(endpoint); return u.protocol === 'https:' && !u.port && !u.username && HOSTS.some(h => h.test(u.hostname)); } catch { return false; }
 }
 
-// The next time it is `minute` past midnight in time zone `tz`, as epoch ms, strictly after `now`
-export function nextAt(tz, minute, now) {
+// The next time it is `minute` past midnight in time zone `tz`, as epoch ms, strictly after `now`,
+// on one of `days` (a bit for each weekday: 1 is Sunday, 2 Monday, up to 64 Saturday)
+export function nextAt(tz, minute, now, days = 127) {
   if (typeof tz !== 'string' || tz.length > 60) throw new Error('tz');
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   const wall = t => { const p = Object.fromEntries(f.formatToParts(t).map(x => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); };
   const day = Math.floor(wall(now) / 864e5) * 864e5;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 9; i++) {
+    if (!(days >> new Date(day + i * 864e5).getUTCDay() & 1)) continue;
     const want = day + i * 864e5 + minute * 6e4;
     let t = want - (wall(want) - want); // wall() minus UTC is the offset
     t = want - (wall(t) - t);           // again, in case the clocks changed in between

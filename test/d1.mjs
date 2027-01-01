@@ -1,0 +1,3 @@
+// D1's interface over Node's own SQLite. A batch is one transaction, as on D1.
+import { DatabaseSync } from 'node:sqlite';
+export function d1() { const db = new DatabaseSync(':memory:'); const st = (q, a = []) => ({ bind: (...b) => st(q, b), all: async () => ({ results: db.prepare(q).all(...a) }), first: async () => db.prepare(q).get(...a) ?? null, run: async () => ({ meta: { changes: Number(db.prepare(q).run(...a).changes) } }), now: () => ({ results: /RETURNING/.test(q) ? db.prepare(q).all(...a) : (db.prepare(q).run(...a), []) }) }); return { prepare: q => st(q), batch: async l => { db.exec('BEGIN'); try { const r = l.map(s => s.now()); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } } }; }
