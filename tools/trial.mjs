@@ -29,18 +29,19 @@ await edit('js/speech.js', [
   ['stream = await navigator', "try { sessionStorage.setItem('mic', JSON.stringify([Date.now(), location.hash])); } catch { /* fine */ }\n  stream = await navigator"],
   ["asked first, while the tap still counts\n", "asked first, while the tap still counts\n  try { sessionStorage.removeItem('mic'); } catch { /* fine */ }\n"],
 ]);
-await edit('js/sync.js', [['export const canPasskey = () => !!(', 'export const canPasskey = () => false && !!(']]); // artifacts block passkeys, so the trial uses the code
+await edit('js/sync.js', [['export const canPasskey = () => !!(', 'export const canPasskey = () => false && !!(']]); // artifacts block passkeys
 const api = await readFile(root + 'public/js/app.js', 'utf8').then(s => s.slice(s.indexOf('async function api('), s.indexOf('const why = e')));
 await edit('js/app.js', [
   ["get('/plan.json'), get('/i18n.json'), get('/version.json')", "get('plan.json'), get('i18n.json'), get('version.json')"],
   ['const r = await fetch(u); if (!r.ok)', 'const r = await fetch(`bible/${E}.json`); if (!r.ok)'],
   [api, `// Trial: the group shelf lives in the artifact's own shared data. Each addition is its own row, so two people never overwrite each other.
 async function api(path, method = 'GET', data, token) {
-  if (path === 'config') return { push: 'trial', group: true };
+  if (path === 'config') return { push: 'trial', group: true, mail: false };
   const fail = status => Object.assign(new Error('trial'), { status }), db = await Promise.race([window.claude?.use?.('db'), new Promise(r => setTimeout(r, 12000))]);
   if (!db) throw fail(503);
   try {
-    if (path === 'sync') return await trialSync(db, method, data, token, fail);
+    if (path === 'sync') return await trialSync(db, data, token, fail);
+    if (path.startsWith('account')) return await trialAccount(db, method, path.slice(8), data, token, fail);
     let code = path.split('/')[1]?.toUpperCase();
     if (path === 'group') {
       const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; code = [...crypto.getRandomValues(new Uint32Array(10))].map(n => A[n % 31]).join('');
@@ -53,15 +54,28 @@ async function api(path, method = 'GET', data, token) {
     return { code, ch };
   } catch (e) { throw e.status ? e : fail(503); }
 }
-// Trial: the encrypted copy, kept the same way the real server keeps it
-async function trialSync(db, method, b, token, fail) {
-  const v = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map(x => x.toString(16).padStart(2, '0')).join(''), vault = db.doc('vaults/' + v), col = db.collection('vaults/' + v + '/rows');
-  const have = new Map((await col.limit(1000).get()).docs.map(d => [d.id, d.data()]));
-  if (method === 'DELETE') { for (const id of have.keys()) await col.doc(id).delete(); await vault.delete(); return { ok: true }; }
-  let copy = (await vault.get()).data()?.made; if (!copy) { if (!b.create || !b.put.length) throw fail(404); await vault.set({ made: copy = Date.now() }); }
+// Trial: accounts and the online copy, kept the same way the real server keeps them, in the artifact's own database
+const trialHash = async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)))].map(y => y.toString(16).padStart(2, '0')).join('');
+const trialWho = async (db, token) => (await db.doc('sessions/' + await trialHash(token || '')).get()).data()?.account;
+async function trialAccount(db, method, what, b, token, fail) {
+  const open = async (id, email) => { const key = crypto.randomUUID(); await db.doc('sessions/' + await trialHash(key)).set({ account: id }); return { id, email, token: key }; };
+  if (what === 'logout') { await db.doc('sessions/' + await trialHash(token)).delete(); return { ok: true }; }
+  if (method === 'DELETE' || what === 'password') {
+    const id = await trialWho(db, token), all = (await db.collection('accounts').limit(1000).get()).docs, me = all.find(d => d.data().id === id); if (!me) throw fail(401); const a = me.data();
+    if (method === 'DELETE') { const col = db.collection('copies/' + id + '/rows'); for (const d of (await col.limit(1000).get()).docs) await col.doc(d.id).delete(); await db.doc('accounts/' + me.id).delete(); return { ok: true }; }
+    if (a.hash !== await trialHash(a.id + b.key)) throw fail(403); await db.doc('accounts/' + me.id).set({ ...a, hash: await trialHash(a.id + b.next) }); return open(id, a.email);
+  }
+  if (!['new', 'login'].includes(what)) throw fail(503);
+  const ref = db.doc('accounts/' + await trialHash(b.email)), a = (await ref.get()).data();
+  if (what === 'new') { if (a) throw fail(409); const id = crypto.randomUUID(); await ref.set({ id, email: b.email, hash: await trialHash(id + b.key) }); return open(id, b.email); }
+  if (!a || a.hash !== await trialHash(a.id + b.key)) throw fail(403); return open(a.id, a.email);
+}
+async function trialSync(db, b, token, fail) {
+  const v = await trialWho(db, token); if (!v || !(await db.collection('accounts').limit(1000).get()).docs.some(d => d.data().id === v)) throw fail(401);
+  const col = db.collection('copies/' + v + '/rows'), key = id => id.replace(/[^\\w-]/g, '_'), have = new Map((await col.limit(1000).get()).docs.map(d => [d.id, d.data()]));
   let seq = Math.max(0, ...[...have.values()].map(x => x.seq)); const ok = [];
-  for (const p of b.put) { const h = have.get(p.id); if (h && h.seq !== p.base) continue; const row = { seq: ++seq, ct: p.ct }; await col.doc(p.id).set(row); have.set(p.id, row); ok.push({ id: p.id, seq }); }
-  return { copy, ok, rows: [...have].map(([id, x]) => ({ id, ...x })).filter(x => x.seq > b.since).sort((x, y) => x.seq - y.seq), more: false };
+  for (const p of b.put) { const k = key(p.id), h = have.get(k); if (h && h.seq !== p.base) continue; const row = { id: p.id, seq: ++seq, data: p.data }; await col.doc(k).set(row); have.set(k, row); ok.push({ id: p.id, seq }); }
+  return { ok, rows: [...have.values()].filter(x => x.seq > b.since).sort((x, y) => x.seq - y.seq), more: false };
 }
 const TRIAL = { push: ['Saved. Reminders are sent by the installed app, not by this trial', '已保存。提醒由正式应用发送，试用版不会发送', '已儲存。提醒由正式應用發送，試用版不會發送'], audio: ['Audio plays in the installed app, not in this trial', '收听功能在正式应用中可用，试用版不支持', '收聽功能在正式應用中可用，試用版不支持'] };
 async function saveFile(filename, data) {

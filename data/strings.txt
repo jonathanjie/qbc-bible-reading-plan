@@ -122,7 +122,7 @@ restored | Entries restored: {n} | 已恢复 {n} 篇日记
 badFile | That file is not a journal backup. | 这个文件不是日记备份。
 wipe | Delete everything | 全部删除
 wipeAsk | Delete every journal entry, mark and setting on this phone? This cannot be undone. | 删除这部手机上的所有日记、标记和设置？此操作无法撤销。
-localNote | Your journal is stored only on this phone. Turn on sync to keep an encrypted copy online. | 日记只保存在这部手机上。开启同步可在网上保留一份加密副本。
+localNote | Your journal is stored only on this phone. Turn on sync to keep a copy online. | 日记只保存在这部手机上。开启同步可在网上保留一份副本。
 appVersion | App version | 应用版本
 update | An update is ready | 有新版本
 refresh | Refresh | 刷新
@@ -147,38 +147,13 @@ s5 | Following the King II | 跟随我们的君王（二）
 s6 | Advent: Behold the King | 降临期：看啊！我们的君王
 sync | Sync between phones | 手机间同步
 syncWhat | Keeps your journal, reading marks and settings the same on all your phones. | 让你的日记、读经标记和设置在你的每部手机上保持一致。
-syncPrivate | Everything is encrypted on this phone first, so the people who run this app cannot read it. | 所有内容会先在这部手机上加密，管理本应用的人无法阅读。
-syncStart | Start syncing from this phone | 从这部手机开始同步
-syncStartNote | Uses Face ID, fingerprint or your screen lock. No account or password. | 使用面容、指纹或锁屏密码，无需账号或密码。
-syncHave | Already syncing on another phone | 已在另一部手机上同步
-syncPass | Get my journal with a passkey | 用通行密钥取回日记
-syncCode | Sync code | 同步码
-syncGo | Continue with code | 用同步码继续
-syncBad | That sync code is not right. Check it and try again. | 同步码不正确，请检查后再试。
-syncNone | No online copy was found for that. | 找不到对应的网上副本。
-syncNoPass | No passkey was used. You can enter your sync code instead. | 未使用通行密钥。你也可以输入同步码。
-syncUseCode | No passkey was saved. Turn on sync with a code instead? | 未保存通行密钥。要改用同步码开启同步吗？
-syncUse | Use a code | 使用同步码
 syncOn | Sync is on | 同步已开启
 syncLast | Last synced {t} | 上次同步：{t}
 syncWait | Waiting for a connection | 等待网络连接
 syncFail | Sync did not finish. It will try again. | 同步未完成，稍后会再试。
 syncFull | The online copy is full. New entries stay on this phone. | 网上副本已满，新日记会留在这部手机上。
-syncKeep | Save this code somewhere safe. You need it to move between iPhone and Android, or if the passkey is lost. Anyone with the code can read your journal, and nobody can replace it. | 请妥善保存此同步码。在 iPhone 与安卓之间更换手机，或遗失通行密钥时都需要它。任何持有同步码的人都能阅读你的日记，遗失后也无法补发。
-syncShow | Show sync code | 显示同步码
 syncNow | Sync now | 立即同步
-syncAddPass | Save as a passkey | 保存为通行密钥
-syncPassSaved | Passkey saved | 已保存通行密钥
-syncPassNo | No passkey was saved. | 未保存通行密钥。
-copy | Copy | 复制
-syncStop | Turn off sync on this phone | 在这部手机上关闭同步
-syncStopAsk | Turn off sync on this phone? Your journal stays here, and the online copy is kept. | 要在这部手机上关闭同步吗？日记会留在手机上，网上副本也会保留。
-turnOff | Turn off | 关闭
-syncDel | Delete the online copy | 删除网上副本
-syncDelAsk | Delete the online copy? Sync stops on all your phones. Each phone keeps the journal it has now. | 要删除网上副本吗？所有手机都会停止同步，各手机会保留现有的日记。
-syncGone | The online copy was deleted, so sync is now off. Your journal is still on this phone. | 网上副本已被删除，同步已关闭。日记仍在这部手机上。
-savedSync | Encrypted and synced | 已加密并同步
-wipeSync | Delete every journal entry, mark and setting on this phone? The online copy is kept. To get it back you need your passkey or sync code. | 删除这部手机上的所有日记、标记和设置？网上副本会保留，需要通行密钥或同步码才能取回。
+savedSync | Synced | 已同步
 remWhat | A notification with the day’s readings, on the days and time you choose. | 在你选择的日子和时间，收到当天读经的通知。
 remSet | Choose days and time | 选择日子和时间
 notNow | Not now | 暂时不用
@@ -186,7 +161,50 @@ days | Days | 日子
 everyDay | Every day | 每天
 remOn | Turn on reminder | 开启提醒
 remOff | Turn off reminder | 关闭提醒
-syncBack | Turn sync back on | 重新开启同步
 syncMix | This phone already has a journal or reading marks. They will be combined with the online copy, so continue only if both are yours. | 这部手机上已有日记或读经标记，将与网上副本合并。请确认两者都是你自己的再继续。
-syncMine | This opens my private journal. | 此同步码可打开我的私人日记。
 wipePart | Some of your journal has not been synced and is only on this phone. Delete every journal entry, mark and setting here? | 部分日记尚未同步，只保存在这部手机上。仍要删除这里的所有日记、标记和设置吗？
+syncPrivate | Your email and journal are stored online, and the people who run this app could read them. | 你的电邮和日记会存放在网上，管理本应用的人有可能读到。
+wipeSync | Delete every journal entry, mark and setting on this phone? The online copy is kept, and comes back when you sign in again. | 删除这部手机上的所有日记、标记和设置？网上副本会保留，重新登录即可取回。
+email | Email | 电邮
+password | Password | 密码
+newPass | New password | 新密码
+passRule | At least 8 characters | 至少 8 个字符
+showPass | Show password | 显示密码
+accNew | Create account | 创建账号
+accHave | I already have an account | 我已有账号
+accIn | Sign in | 登录
+accOut | Sign out | 登出
+accOutAsk | Sign out on this phone? Your journal stays here, and the online copy is kept. | 要在这部手机上登出吗？日记会留在手机上，网上副本也会保留。
+accOutPart | Some of your journal has not been synced yet. Sign out anyway? It stays on this phone. | 部分日记尚未同步。仍要登出吗？日记会留在这部手机上。
+accDel | Delete account | 删除账号
+accDelAsk | Delete your account and the online copy? Each phone keeps the journal it has now. | 要删除账号和网上副本吗？各手机会保留现有的日记。
+toAccount | Saved to your account | 保存到你的账号
+accGone | You have been signed out, so sync is off. Your journal is still on this phone. | 你已登出，同步已关闭。日记仍在这部手机上。
+accBad | Email or password is not right. | 电邮或密码不正确。
+accEmail | Check the email address. | 请检查电邮地址。
+accTaken | This email already has an account with a different password. | 此电邮已有账号，但密码不同。
+accTries | Too many tries. Wait 15 minutes and try again. | 尝试次数过多，请 15 分钟后再试。
+accFull | No more accounts can be created today. | 今天无法再创建账号。
+passForgot | Forgot password | 忘记密码
+passChange | Change password | 更改密码
+passOld | Current password | 目前的密码
+passSaved | Password changed. Other phones have been signed out. | 密码已更改，其他手机已登出。
+resetMail | A reset code will be sent to your email. | 重设密码的验证码会发送到你的电邮。
+resetAsk | Ask the person who runs this app for a reset code. | 请向管理本应用的人索取重设密码的验证码。
+resetSend | Send code | 发送验证码
+resetSent | If this email has an account, the code is on its way. | 如果此电邮已有账号，验证码很快会送达。
+resetCode | Reset code | 验证码
+resetGo | Set new password | 设置新密码
+resetBad | That code is not right, or it has expired. | 验证码不正确或已过期。
+mailBad | The email could not be sent. Try again later. | 电邮发送失败，请稍后再试。
+pkTitle | Passkey | 通行密钥
+pkWhat | Sign in on a new phone with Face ID, fingerprint or screen lock. | 换新手机时，可用面容、指纹或锁屏密码登录。
+pkAdd | Add a passkey | 添加通行密钥
+pkOn | Passkey added | 已添加通行密钥
+pkUse | Sign in with a passkey | 用通行密钥登录
+pkNo | No passkey was added. | 未添加通行密钥。
+pkNone | No passkey was used. Sign in with your email and password. | 未使用通行密钥。请用电邮和密码登录。
+pkBad | That passkey does not match an account here. | 此通行密钥没有对应的账号。
+pkRemove | Remove passkeys | 移除通行密钥
+pkRemAsk | Passkeys will no longer sign in to this account. You can still use your email and password. | 通行密钥将无法再登录此账号。你仍可使用电邮和密码。
+mailMany | No more codes can be sent today. Ask the person who runs this app. | 今天无法再发送验证码。请联系管理本应用的人。

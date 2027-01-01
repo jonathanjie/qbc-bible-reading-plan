@@ -63,7 +63,7 @@ await writeFile(client + 'sw.js', (await readFile(root + 'public/sw.js', 'utf8')
 
 // Server, as one file
 const strip = s => s.replace(/^import .*$/gm, '');
-const [books, push, index] = await Promise.all(['books', 'push', 'index'].map(f => readFile(root + `worker/${f}.js`, 'utf8')));
-await writeFile(out + 'server/index.js', `${books.replace(/^export /gm, '')}\n${push.replace(/^export /gm, '')}\n${strip(index).replace('export async function tick', 'async function tick')}`);
+const [books, push, accounts, index] = await Promise.all(['books', 'push', 'accounts', 'index'].map(f => readFile(root + `worker/${f}.js`, 'utf8')));
+await writeFile(out + 'server/index.js', `${books.replace(/^export /gm, '')}\n${push.replace(/^export /gm, '')}\n${accounts.replace(/^export /gm, '')}\n${strip(index).replace('export async function tick', 'async function tick')}`);
 await mkdir(out + '.openai', { recursive: true }); await cp(root + '.openai/hosting.json', out + '.openai/hosting.json');
 console.log('Built', version, '-', shell.length, 'files for offline use');

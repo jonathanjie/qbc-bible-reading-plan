@@ -78,7 +78,7 @@ V.day = d => {
   }
   const adv = d >= '2027-12-01', camp = plan.day(d).some(r => r.b === 'LEV' || r.b === 'NUM' || (r.b === 'EXO' && r.s[0][0] >= 25));
   return `<header class="hero${adv ? ' night' : ''}">${adv ? star() : camp ? tent() : sea()}<div>${title(d)}</div>${gear()}</header><main class="body">${readings(d)}${readButtons(d)}
-<a class="card" href="#/new/${d}/week/speak"><span class="small">${t('weekly')}</span><span class="q">${esc(q)}</span></a>${d === P.LAST ? `<a class="card row" href="#/lookback"><b>${t('lookback')}</b>${ic('next')}</a>` : ''}${d === now() ? remCard() : ''}${notes(d)}${back}</main>${tabs('today')}`;
+<a class="card" href="#/new/${d}/week/speak"><span class="small">${t('weekly')}</span><span class="q">${esc(q)}</span></a>${d === P.LAST ? `<a class="card row" href="#/lookback"><b>${t('lookback')}</b>${ic('next')}</a>` : ''}${d === now() ? lostCard() || remCard() : ''}${notes(d)}${back}</main>${tabs('today')}`;
 };
 V.plan = m => {
   const a = P.monday(m), b = P.addDays(a, 6), days = Array.from({ length: 7 }, (_, i) => P.addDays(a, i)).filter(x => x >= P.FIRST && x <= P.LAST), T = now(), C = ['#e7e8a9', '#e7e8a9', '#ebbdb8', '#aed2f1', '#aed2f1', '#fad09c', '#fad09c'];
@@ -95,7 +95,7 @@ const about = e => e.k === 'week' ? plan.week(e.d).r[L()] : plan.refs(plan.day(e
 const card = e => `<a class="en${e.k === 'week' ? ' w' : ''}" href="#/entry/${esc(e.id)}"><span style="font-size:14px">${P.longDate(e.d, L())}</span><span class="t">${esc(e.text)}</span><span class="small">${esc(about(e))}</span></a>`;
 V.journal = () => {
   const d = now(), k = P.dow(d) ? 'day' : 'week';
-  return `<main class="pg"><div class="row"><h1 tabindex="-1">${t('journal')}</h1><div style="margin-right:-12px">${gear()}</div></div><p class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px">${ic('lock', 18)}${t(synced() ? 'savedSync' : 'saved')}</p>
+  return `<main class="pg"><div class="row"><h1 tabindex="-1">${t('journal')}</h1><div style="margin-right:-12px">${gear()}</div></div><p class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px">${sy ? '' : ic('lock', 18)}${t(synced() ? 'savedSync' : 'saved')}</p>${lostCard()}
 <div class="btns">${lnk(t('speak'), `#/new/${d}/${k}/speak`, { i: 'mic' })}${lnk(t('write'), `#/new/${d}/${k}/type`, { c: 'cream', i: 'journal' })}</div>${d >= '2027-12-26' ? `<a class="card row" href="#/lookback"><b>${t('lookback')}</b>${ic('next')}</a>` : ''}<div style="margin-top:20px">${list.length ? list.map(card).join('') : `<p class="small">${t('noEntries')}</p>`}</div></main>${tabs('journal')}`;
 };
 V.lookback = () => {
@@ -112,7 +112,7 @@ V.entry = () => {
   if (mode === 'type') b = `<label class="small" for="entry" style="display:block;margin:22px 0 8px">${t('entry')}</label><textarea id="entry" maxlength="200000">${esc(e.text)}</textarea>${err ? `<p class="note" style="color:var(--ink)">${esc(err)}</p>` : ''}<div class="btns">${btn(t('save'), 'saveEntry', { c: 'lime' })}${btn(t('share'), 'shareEntry', { c: 'alt', i: 'share' })}</div><div class="btns">${btn(t(e.text ? 'addMore' : 'record'), 'toSpeak', { c: 'line', i: 'mic' })}${e.c ? btn(t('delete'), 'delEntry', { c: 'line', i: 'bin' }) : ''}</div>`;
   else if (mode === 'rec' || mode === 'wait') b = `<div class="cen"><div class="bars" aria-hidden="true">${'<i></i>'.repeat(17)}</div><p role="status" style="font-size:20px;font-weight:600">${t(mode === 'rec' ? 'recording' : 'transcribing')}</p>${mode === 'rec' ? `<button type="button" class="big s" data-act="stopRec" aria-label="${t('stop')}">${ic('stop', 44)}</button>` : ''}<p class="live" id="live"></p></div>`;
   else b = `<div style="margin-top:28px">${seg('sttLang', [['en', 'English'], ['hans', '简体'], ['hant', '繁體']], sl, 'w')}</div><div class="cen" style="margin-top:34px"><button type="button" class="big" data-act="${view.have ? 'startRec' : 'getModel'}" aria-label="${t(view.have ? 'record' : 'sttDownload')}"${mode === 'idle' ? '' : ' disabled'}>${ic(view.have ? 'mic' : 'down', 64, 1.5)}</button><p role="status" style="font-weight:600">${mode === 'get' ? t('sttLoading', { n: Math.round(pct * 100) }) : mode === 'load' ? t('sttPreparing') : view.have ? t('record') : t('sttDownload')}</p>${!view.have && mode === 'idle' && view.mb ? `<p class="small" style="margin-top:-14px">${t('sttSize', { n: view.mb })}</p>` : ''}${err ? `<p role="alert">${esc(err)}</p>` : ''}<p class="small" style="max-width:310px">${t('sttLocal')}</p>${btn(t('type'), 'toType', { c: 'line' })}</div>`;
-  return `<main class="pg nt dk"><div class="row"><button type="button" class="ib" style="margin-left:-12px" data-act="closeEntry" aria-label="${t('close')}">${ic('x')}</button><span class="small" style="display:flex;gap:6px;align-items:center">${ic('lock', 18)}${t('private')}</span></div><p class="small" style="margin-top:14px">${P.longDate(e.d, L())}</p><h1 class="q" tabindex="-1" style="font-size:29px;line-height:1.2">${esc(about(e))}</h1>${b}</main>`;
+  return `<main class="pg nt dk"><div class="row"><button type="button" class="ib" style="margin-left:-12px" data-act="closeEntry" aria-label="${t('close')}">${ic('x')}</button><span class="small" style="display:flex;gap:6px;align-items:center">${sy ? t('toAccount') : ic('lock', 18) + t('private')}</span></div><p class="small" style="margin-top:14px">${P.longDate(e.d, L())}</p><h1 class="q" tabindex="-1" style="font-size:29px;line-height:1.2">${esc(about(e))}</h1>${b}</main>`;
 };
 V.share = e => {
   const q = e.k === 'week' ? about(e) : `${P.longDate(e.d, L())}: ${about(e)}`;
@@ -189,7 +189,7 @@ async function loadShelf() {
 
 V.install = () => `<header class="hero low">${sea()}<div><h1 tabindex="-1" style="max-width:280px">${t('installTitle')}</h1></div></header><main class="body" style="padding-top:20px;padding-bottom:32px">${installEvent ? btn(t('installBtn'), 'install', { c: 'lime', i: 'down' }) : `<p><b>${t(ios ? 'iosHow' : 'androidHow')}</b></p><ol class="st">${(ios ? [['ios1', 'share'], ['ios2', 'plus'], ['ios3', 'today']] : [['and1', 'dots'], ['and2', 'plus'], ['ios3', 'today']]).map(([k, i], n) => `<li><span class="n">${n + 1}</span><span class="t">${t(k)}</span><span class="i">${ic(i, 26)}</span></li>`).join('')}</ol>`}<p class="small" style="margin:18px 0 22px">${t('installWhy')}</p>${btn(t(installEvent ? 'skip' : 'continue'), 'installDone', { c: installEvent ? 'line' : '' })}</main>`;
 const radios = (name, opts, on) => opts.map(([v, a, b]) => `<label class="opt"><input type="radio" name="${name}" value="${v}"${v === on ? ' checked' : ''}><span><b>${a}</b><span class="small">${b}</span></span></label>`).join('');
-V.setup = () => `<main class="pg nt setup"><h1 tabindex="-1">${t('setup')}</h1><fieldset><legend>${t('language')}</legend>${seg('lang', [['en', 'English'], ['hans', '简体'], ['hant', '繁體']], S.lang, 'w')}</fieldset><fieldset><legend>${t('version')}</legend>${radios('version', [['ESV', 'ESV', t('esv')], ['NIV', 'NIV', t('niv')], ['CUV', '和合本', t('cuv')], ['CNV', t('cnvName'), t('cnv')]], S.version)}</fieldset><fieldset><legend>${t('openIn')}</legend>${radios('dest', [['bg', 'Bible Gateway', t('bgSub')], ['yv', 'YouVersion', t('yvSub')], ['app', t('inApp'), t('inAppSub')]], S.dest)}</fieldset><div style="height:24px"></div>${btn(t('continue'), 'setupDone')}<div class="btns">${lnk(t('syncHave'), '#/join', { c: 'line' })}</div></main>`;
+V.setup = () => `<main class="pg nt setup"><h1 tabindex="-1">${t('setup')}</h1><fieldset><legend>${t('language')}</legend>${seg('lang', [['en', 'English'], ['hans', '简体'], ['hant', '繁體']], S.lang, 'w')}</fieldset><fieldset><legend>${t('version')}</legend>${radios('version', [['ESV', 'ESV', t('esv')], ['NIV', 'NIV', t('niv')], ['CUV', '和合本', t('cuv')], ['CNV', t('cnvName'), t('cnv')]], S.version)}</fieldset><fieldset><legend>${t('openIn')}</legend>${radios('dest', [['bg', 'Bible Gateway', t('bgSub')], ['yv', 'YouVersion', t('yvSub')], ['app', t('inApp'), t('inAppSub')]], S.dest)}</fieldset><div style="height:24px"></div>${btn(t('continue'), 'setupDone')}<div class="btns">${lnk(t('accHave'), '#/join', { c: 'line' })}</div></main>`;
 // Reminder: chosen days and time, always set by the person
 const WEEK = [1, 2, 3, 4, 5, 6, 0], dayName = (i, long) => long ? new Intl.DateTimeFormat(HTML[L()], { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2027, 0, 3 + i)) : P.shortDay('2027-01-0' + (3 + i), L());
 const clock = s => new Intl.DateTimeFormat(['en-GB', 'zh-Hans', 'zh-Hant'][L()], { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' }).format(Date.UTC(2027, 0, 3, ...s.split(':').map(Number)));
@@ -206,25 +206,29 @@ V.settings = () => {
   const line = (label, act) => `<button type="button" class="it" data-act="${act}"><span>${label}</span>${ic('next', 18)}</button>`;
   return `<main class="pg nt set"><button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button><h1 tabindex="-1">${t('settings')}</h1><h2>${t('reading')}</h2>${sel('version', t('version'), [['ESV', 'ESV'], ['NIV', 'NIV'], ['CUV', '和合本'], ['CNV', t('cnvName')]])}${sel('dest', t('openIn'), [['bg', 'Bible Gateway'], ['yv', 'YouVersion'], ['app', t('inApp')]])}${sel('lang', t('language'), [['en', 'English'], ['hans', '简体中文'], ['hant', '繁體中文']])}${sel('size', t('textSize'), [0, 1, 2].map(i => [i, t('sz' + i)]))}${sel('theme', t('appearance'), ['auto', 'light', 'dark'].map(k => [k, t(k)]))}
 <h2>${t('reminders')}</h2>${config?.push ? `<a class="it" href="#/reminder"><span>${t('daily')}</span><span class="small" style="display:flex;gap:8px;align-items:center;margin-left:auto;text-align:right">${S.reminder ? remText(S.reminder) : t('off')}${ic('next', 18)}</span></a>` : ''}<a class="it" href="webcal://${location.host}/plan-${S.lang}.ics"><span>${t('calendar')}</span>${ic('next', 18)}</a>
-<h2>${t('yourJournal')}</h2><a class="it" href="#/sync"><span>${t('sync')}</span><span class="small" style="display:flex;gap:8px;align-items:center;margin-left:auto">${t(sy ? 'on' : 'off')}${ic('next', 18)}</span></a>${line(t('backup'), 'backup')}${line(t('restore'), 'restore')}<input type="file" id="file" accept="application/json,.json" hidden>${line(t('wipe'), 'wipe')}${sy ? '' : `<p class="small" style="margin-top:14px">${t('localNote')}</p>`}${standalone() || !phone ? '' : `<div class="btns">${lnk(t('installTitle'), '#/install', { c: 'cream' })}</div>`}<p class="small" style="margin-top:22px">${t('appVersion')} ${esc(version)}</p></main>`;
+<h2>${t('yourJournal')}</h2><a class="it" href="${syOff ? '#/join' : '#/sync'}"><span>${t('sync')}</span><span class="small" style="display:flex;gap:8px;align-items:center;margin-left:auto">${t(sy ? 'on' : 'off')}${ic('next', 18)}</span></a>${line(t('backup'), 'backup')}${line(t('restore'), 'restore')}<input type="file" id="file" accept="application/json,.json" hidden>${line(t('wipe'), 'wipe')}${sy ? '' : `<p class="small" style="margin-top:14px">${t('localNote')}</p>`}${standalone() || !phone ? '' : `<div class="btns">${lnk(t('installTitle'), '#/install', { c: 'cream' })}</div>`}<p class="small" style="margin-top:22px">${t('appVersion')} ${esc(version)}</p></main>`;
 };
 
 // ---- syncing between one person's phones
 let sy = null, syOff = null, syErr = '', syTimer, syBusy = null, syAgain = false; // syOff: turned off here, kept so it can go on where it stopped
-const synced = () => !!sy?.made && !syErr && !Sy.dirty(sy, { settings: S, ticks, entries: list }).length;
-const reload = async () => { const a = await DB.all(), x = await DB.get('sync'); if (a.settings.lang) S = { ...DEFAULTS, ...a.settings }; ticks = a.ticks; list = a.entries; sy = x && !x.off ? x : null; syOff = x?.off ? x : null; };
+const synced = () => !!sy?.last && !syErr && !Sy.dirty(sy, { settings: S, ticks, entries: list }).length;
+const reload = async () => { const a = await DB.all(), x = await DB.get('sync'); if (a.settings.lang) S = { ...DEFAULTS, ...a.settings }; ticks = a.ticks; list = a.entries; sy = x?.account && !x.off ? x : null; syOff = x?.account && x.off ? x : null; };
+const backBtn = () => `<button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button>`;
+const field = (name, label, o) => `<label class="small" style="display:block;margin-top:18px">${label}<input name="${name}" class="in plain" style="margin-top:8px" required ${o}></label>`;
+const emailField = () => field('email', t('email'), `type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" value="${esc(syOff?.email || view.email || '')}"`);
+const passField = (isNew, name = 'password', label = t(isNew ? 'newPass' : 'password')) => field(name, label, `type="password" autocomplete="${isNew ? 'new' : 'current'}-password" maxlength="200"${isNew ? ' minlength="8"' : ''}`) + (isNew ? `<p class="small" style="margin-top:6px">${t('passRule')}</p>` : '');
+const form = (act, fields, label) => `<form data-act="${act}">${fields}<label class="small" style="display:flex;gap:10px;align-items:center;margin-top:12px;min-height:44px"><input type="checkbox" data-show style="width:20px;height:20px">${t('showPass')}</label><p role="alert" class="err"></p><div class="btns"><button type="submit" class="b"><span>${label}</span></button></div></form>`;
 V.sync = () => {
-  const back = `<button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button>`;
-  if (!sy) return `<main class="pg nt">${back}<h1 tabindex="-1">${t('sync')}</h1><p style="margin:14px 0 0">${t('syncWhat')}</p><p class="small" style="margin:10px 0 0">${t('syncPrivate')}</p>
-<div class="btns" style="margin-top:28px">${syOff ? btn(t('syncBack'), 'syncBack', { off: view.wait }) : btn(t('syncStart'), 'syncStart', { off: view.wait })}</div><div class="btns">${lnk(t('syncHave'), '#/join')}</div>${Sy.canPasskey() && !syOff ? `<p class="small" style="margin-top:14px">${t('syncStartNote')}</p>` : ''}<p role="alert" style="margin-top:14px">${esc(view.err || '')}</p></main>`;
+  if (!sy) return `<main class="pg nt">${backBtn()}<h1 tabindex="-1">${t('sync')}</h1><p style="margin:14px 0 0">${t('syncWhat')}</p><p class="small" style="margin:10px 0 0">${t('syncPrivate')}</p>${form('accNew', emailField() + passField(true, 'password', t('password')), t('accNew'))}<div class="btns">${lnk(t('accHave'), '#/join', { c: 'line' })}</div></main>`;
   const when = sy.last ? t('syncLast', { t: new Intl.DateTimeFormat(['en-GB', 'zh-Hans', 'zh-Hant'][L()], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(sy.last) }) : t('syncWait');
-  return `<main class="pg nt">${back}<h1 tabindex="-1">${t('syncOn')}</h1><p role="status" style="margin-top:12px">${syErr ? esc(syErr) : when}</p><p class="small" style="margin-top:8px">${t('syncPrivate')}</p>
-${view.show || !sy.pass ? `<section class="card"><span class="small">${t('syncCode')}</span><p style="font:600 19px/1.6 ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${sy.code.replaceAll('-', '-<wbr>')}</p><p class="small">${t('syncKeep')}</p><div class="btns">${btn(t('copy'), 'syncCopy', { c: 'lime' })}${btn(t('share'), 'syncShare', { c: 'alt', i: 'share' })}</div></section>` : `<div class="btns">${btn(t('syncShow'), 'syncShow', { c: 'cream' })}</div>`}
-<div class="btns">${btn(t('syncNow'), 'syncNow', { c: 'cream' })}</div>${!sy.pass && Sy.canPasskey() ? `<div class="btns">${btn(t('syncAddPass'), 'syncAddPass', { c: 'cream' })}</div>` : ''}<div class="btns" style="margin-top:30px">${btn(t('syncStop'), 'syncStop', { c: 'line' })}</div><div class="btns">${btn(t('syncDel'), 'syncDel', { c: 'line' })}</div></main>`;
+  return `<main class="pg nt">${backBtn()}<h1 tabindex="-1">${t('syncOn')}</h1><p style="margin-top:12px;overflow-wrap:anywhere">${esc(sy.email)}</p><p role="status" class="small" style="margin-top:4px">${syErr ? esc(syErr) : when}</p><p class="small" style="margin-top:14px">${t('syncPrivate')}</p>
+<div class="btns">${btn(t('syncNow'), 'syncNow', { c: 'cream' })}</div>${Sy.canPasskey() && !sy.pkHere ? `<section class="card"><b>${t('pkTitle')}</b><p class="small">${t('pkWhat')}</p><div class="btns">${btn(t('pkAdd'), 'pkAdd', { c: 'lime' })}</div></section>` : ''}<div class="btns">${lnk(t('passChange'), '#/password', { c: 'cream' })}</div>${sy.passkey ? `<div class="btns">${btn(t('pkRemove'), 'pkRemove', { c: 'cream' })}</div>` : ''}<div class="btns" style="margin-top:30px">${btn(t('accOut'), 'accOut', { c: 'line' })}</div><div class="btns">${btn(t('accDel'), 'accDel', { c: 'line' })}</div></main>`;
 };
-V.join = () => `<main class="pg nt"><button type="button" class="ib" style="margin-left:-12px" data-act="histBack" aria-label="${t('back')}">${ic('back')}</button><h1 tabindex="-1">${t('syncHave')}</h1>
-${Sy.canPasskey() ? `<div class="btns">${btn(t('syncPass'), 'syncPass', { off: view.wait })}</div>` : ''}<label for="scode" class="small" style="display:block;margin:22px 0 8px">${t('syncCode')}</label><input id="scode" class="in" maxlength="400" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(view.code || '')}"><div class="btns">${btn(t('syncGo'), 'syncJoin', { c: 'cream', off: view.wait })}</div><p role="alert" style="margin-top:14px">${esc(view.err || '')}</p></main>`;
+V.join = () => `<main class="pg nt">${backBtn()}<h1 tabindex="-1">${t('accIn')}</h1>${Sy.canPasskey() ? `<div class="btns">${btn(t('pkUse'), 'pkUse')}</div><p class="err" role="alert" id="pkErr"></p>` : ''}${form('accIn', emailField() + passField(false), t('accIn'))}<div class="btns">${lnk(t('passForgot'), '#/reset', { c: 'line' })}</div><div class="btns">${lnk(t('accNew'), '#/sync', { c: 'line' })}</div></main>`;
+V.password = () => `<main class="pg nt">${backBtn()}<h1 tabindex="-1">${t('passChange')}</h1>${form('passSave', `<input type="email" name="email" autocomplete="username" value="${esc(sy?.email || '')}" hidden>` + passField(false, 'old', t('passOld')) + passField(true), t('save'))}</main>`;
+V.reset = () => `<main class="pg nt">${backBtn()}<h1 tabindex="-1">${t('passForgot')}</h1><p style="margin:14px 0 0">${t(config?.mail === false ? 'resetAsk' : 'resetMail')}</p>${form('reset', emailField() + (config?.mail !== false ? `<div class="btns">${btn(t('resetSend'), 'resetSend', { c: 'cream' })}</div>` : '') + field('code', t('resetCode'), 'class="in" maxlength="40" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"') + passField(true), t('resetGo'))}</main>`;
 const later = (ms = 2500) => { if (!sy) return; clearTimeout(syTimer); syTimer = setTimeout(() => syncNow(), ms); };
+const inTurn = fn => navigator.locks ? navigator.locks.request('sync', fn) : fn(); // also across two open copies of the app
 function syncNow() { // one at a time; a change made during a pass gets another pass
   if (!sy) return Promise.resolve(); if (syBusy) { syAgain = true; return syBusy; }
   clearTimeout(syTimer);
@@ -234,27 +238,33 @@ async function pass() {
   let got = false; const was = synced();
   const change = async fn => { const r = await DB.change(fn); if (r) { got ||= !!r.put.length || !!r.del.length || !Sy.same(r.ticks, ticks) || !Sy.same(Sy.mine(r.settings), Sy.mine(S)); await reload(); } return r; }; // what is on screen and in memory always follows what is stored
   const go1 = () => Sy.run({ store: { state: () => DB.get('sync'), read: DB.all, change }, send: (b, token) => api('sync', 'POST', b, token), pushOnly: !!view.e, busy: () => !!view.e });
-  try { await (navigator.locks ? navigator.locks.request('sync', go1) : go1()); syErr = ''; } catch (e) {
-    if (e.status === 404 && sy?.made) { await endSync(true); toast(t('syncGone')); got = true; }
+  try { await inTurn(go1); syErr = ''; } catch (e) {
+    if (e.status === 401) { if (sy) { await endSync(true); toast(t('accGone')); got = true; } }
     else { syErr = e.status ? t(e.status === 413 ? 'syncFull' : 'syncFail') : navigator.onLine ? t('syncFail') : t('syncWait'); console.warn('sync', e); }
   }
   const here = current[0];
   if (here === 'sync' || (got && ['day', 'plan', 'journal', 'lookback', 'settings'].includes(here)) || (here === 'journal' && was !== synced())) draw(false);
 }
-async function endSync(gone) { clearTimeout(syTimer); const x = sy; sy = null; syErr = ''; if (!view.e) view = {}; syOff = { ...(gone ? { ...Sy.fresh(Sy.fromCode(x.code)), pass: x.pass } : x), off: true }; await DB.set('sync', syOff); }
-async function beginSync(secret, pass1) { const st = Sy.fresh(secret); st.pass = pass1; await DB.mod('settings', s => s ?? S); await DB.set('sync', st); await reload(); view = { show: true }; draw(); await syncNow(); }
-// Checks the online copy is there before this phone joins it
-async function joinSync(secret, pass1) {
-  const v = view, code = Sy.toCode(secret); v.err = ''; v.wait = true; draw(false);
-  try {
-    await api('sync', 'POST', { since: 0, put: [] }, (await Sy.keys(secret)).token);
-    const again = syOff?.code === code; if (!again && (list.length || Object.keys(ticks).length) && !await ask(t('syncMix'), t('continue'))) { v.wait = false; if (view === v) draw(false); return; }
-    const first = !S.ready, st = again ? { ...syOff } : { ...Sy.fresh(secret), made: true }; delete st.off; st.pass ||= pass1;
-    await DB.mod('settings', s => s ?? S); await DB.set('sync', st); await reload(); await syncNow(); await save({ ready: true });
-    if (S.dest === 'app') fetchBible(); first ? location.replace('#/') : location.replace('#/sync');
-  } catch (e) { v.wait = false; v.err = e.status === 404 ? t('syncNone') : why(e); if (view === v) draw(false); }
+// Signed out on this phone. What was agreed with the online copy is kept, so signing in again goes on from there.
+async function endSync(lost = false) { clearTimeout(syTimer); const x = sy; if (!x) return; sy = null; syErr = ''; syOff = { ...x, token: '', off: true, lost }; await DB.set('sync', syOff); }
+// The passkey question must come straight from the tap, so its challenge is fetched as the page opens
+let chal = null; const nextChallenge = () => { chal = { at: Date.now(), c: api('account/challenge', 'POST', {}).then(r => r.challenge) }; chal.c.catch(() => {}); };
+const accErr = e => t({ 400: 'accEmail', 403: e.message === 'code' ? 'resetBad' : 'accBad', 409: 'accTaken', 429: { limit: 'accFull', mails: 'mailMany' }[e.message] || 'accTries', 502: 'mailBad' }[e.status] || (e.status ? 'serverBad' : 'offline'));
+// Runs a form once at a time, and shows what went wrong under the fields without clearing them
+async function submit(f, work) {
+  const b = f.querySelector('[type=submit]'), p = f.querySelector('.err'), v = Object.fromEntries(new FormData(f)); if (b.disabled) return; b.disabled = true; p.textContent = '';
+  try { await work(v); } catch (e) { if (!e.status && navigator.onLine && !(e instanceof TypeError)) console.warn(e); p.textContent = accErr(e); } b.disabled = false;
 }
-const passName = () => `Bible 2027, ${P.longDate(P.iso(new Date()), 0)} ${new Date().toTimeString().slice(0, 5)}`;
+const hasData = () => list.length || Object.keys(ticks).length;
+// Stays on Today and Journal after another phone's password change signed this one out, so nobody writes on believing it still syncs
+const lostCard = () => syOff?.lost ? `<section class="card" role="status"><p>${t('accGone')}</p><div class="btns">${lnk(t('accIn'), '#/join', { c: 'lime' })}${btn(t('notNow'), 'lostOk', { c: 'alt' })}</div></section>` : '';
+async function signedIn(r, asked) {
+  const again = syOff?.account === r.id, first = !S.ready;
+  if (!asked && !again && hasData() && !await ask(t('syncMix'), t('continue'))) return api('account/logout', 'POST', {}, r.token).catch(() => {});
+  const st = again ? { ...syOff, email: r.email, token: r.token, passkey: !!r.passkey } : Sy.fresh(r); if (r.pkHere) st.pkHere = true; if (!r.passkey) st.pkHere = false; delete st.off; delete st.lost;
+  await DB.mod('settings', s => s ?? S); await DB.set('sync', st); await reload(); await syncNow(); await save({ ready: true });
+  if (first) { if (S.dest === 'app') fetchBible(); location.replace(pendingCode && !S.group ? '#/group' : '#/'); } else if (current[0] === 'sync') draw(); else location.replace('#/sync');
+}
 
 // ---- drawing and routes
 let current = ['day'];
@@ -292,15 +302,18 @@ async function route() {
   await leaveEntry();
   const [, a = '', b, c, d] = location.hash.split('/'); view = {};
   later(600);
-  if (!S.ready && !['install', 'setup', 'join'].includes(a)) return go(phone && !standalone() && !S.seenInstall ? '#/install' : '#/setup');
+  if (!S.ready && !['install', 'setup', 'sync', 'join', 'reset'].includes(a)) return go(phone && !standalone() && !S.seenInstall ? '#/install' : '#/setup');
   if (a === 'day' && P.isDate(b)) return show('day', b);
   if (a === 'plan') return show('plan', now());
   if (a === 'journal') return show('journal');
   if (a === 'lookback') return show('lookback');
   if (a === 'group') { view.code = pendingCode; show('group'); return loadShelf(); }
   if (a === 'settings') { show('settings'); if (!config) { const v = view; config = await api('config').catch(() => null); if (view === v && config) draw(false); } return; }
+  if (a === 'join' && Sy.canPasskey()) nextChallenge();
+  if ((a === 'reset' || a === 'join') && !config) api('config').then(c => { config = c; if (current[0] === 'reset' && ![...document.querySelectorAll('[name=code],[name=password]')].some(i => i.value)) { view.email = $('[name=email]')?.value; draw(false); } }).catch(() => {});
+  if (a === 'password' && !sy) return go('#/join');
   if (a === 'reminder') { show('reminder'); if (!config) config = await api('config').catch(() => null); return; }
-  if (['install', 'setup', 'sync', 'join'].includes(a)) return show(a);
+  if (['install', 'setup', 'sync', 'join', 'reset', 'password'].includes(a)) return show(a);
   if (a === 'read' && P.isDate(b) && plan.day(b).length) { view.zh = A.d === b && (A.v === S.version || !au.paused) ? A.zh : zhText(); cue(b, view.zh); show('read', b); return loadText(); }
   if (a === 'new' && P.isDate(b)) return entryView({ id: crypto.randomUUID(), d: b, k: c === 'week' ? 'week' : 'day', text: '' }, d === 'type' ? 'type' : 'idle');
   if (a === 'entry') { const e = list.find(x => x.id === b); if (e) return entryView({ ...e }, 'type'); return go('#/journal'); }
@@ -366,21 +379,46 @@ const X = {
     v.wait = false; if (view === v) draw(false);
   },
   async remOff() { try { await dropPush(); } catch { /* the phone side is off either way */ } await save({ reminder: null }); draw(false); },
-  // sync. The passkey calls come first, while the tap still counts.
-  async syncStart() {
-    const secret = Sy.newSecret(); let id = '';
-    if (Sy.canPasskey()) try { id = await Sy.savePasskey(secret, passName()); } catch { if (!await ask(t('syncUseCode'), t('syncUse'))) return; }
-    await beginSync(secret, id);
+  // account and sync
+  accNew(f) {
+    return submit(f, async v => {
+      const email = Sy.cleanEmail(v.email); let r, asked = !syOff || syOff.email === email; // a journal left here by another account is only taken along if it's the same person's
+      if (!asked && hasData()) { if (!await ask(t('syncMix'), t('continue'))) return; asked = true; }
+      const key = await Sy.passKey(email, v.password);
+      try { r = await api('account/new', 'POST', { email, key }); } catch (e) { if (e.status !== 409) throw e; asked = false; r = await api('account/login', 'POST', { email, key }).catch(x => { throw x.status === 403 ? e : x; }); } // the right password for an existing account just signs in
+      await signedIn(r, asked);
+    });
   },
-  async syncBack() { const st = { ...syOff }; delete st.off; await DB.set('sync', st); await reload(); draw(); await syncNow(); },
-  async syncPass() { let s; try { s = await Sy.readPasskey(); } catch { view.err = t('syncNoPass'); return draw(false); } await joinSync(s, 'yes'); },
-  async syncJoin() { view.code = $('#scode').value; const s = Sy.fromCode(view.code); if (!s) { view.err = t('syncBad'); return draw(false); } await joinSync(s); },
-  syncShow() { view.show = true; draw(false); }, async syncNow() { await syncNow(); },
-  async syncCopy() { try { await navigator.clipboard.writeText(sy.code); toast(t('copied')); } catch { /* the code can be selected by hand */ } },
-  syncShare() { send({ text: `${t('syncCode')}: ${sy.code}\n${t('syncMine')}` }); },
-  async syncAddPass() { try { const id = await Sy.savePasskey(Sy.fromCode(sy.code), passName()); await DB.change(a => ({ ...a, state: { ...a.state, pass: id }, put: [], del: [] })); await reload(); toast(t('syncPassSaved')); draw(false); } catch { toast(t('syncPassNo')); } },
-  async syncStop() { if (await ask(t('syncStopAsk'), t('turnOff'))) { await endSync(); draw(); } },
-  async syncDel() { if (!await ask(t('syncDelAsk'), t('delete'), { bad: true })) return; try { await api('sync', 'DELETE', null, (await Sy.keys(Sy.fromCode(sy.code))).token); await endSync(true); draw(); } catch (e) { toast(why(e)); } },
+  accIn(f) { return submit(f, async v => { const email = Sy.cleanEmail(v.email); await signedIn(await api('account/login', 'POST', { email, key: await Sy.passKey(email, v.password) })); }); },
+  reset(f) { return submit(f, async v => { const email = Sy.cleanEmail(v.email); await signedIn(await api('account/reset', 'POST', { email, code: v.code, key: await Sy.passKey(email, v.password) })); }); },
+  async pkUse(_, b) {
+    const p = $('#pkErr'); p.textContent = ''; b.disabled = true;
+    try {
+      if (!chal || Date.now() - chal.at > 8 * 6e4) nextChallenge(); const { c } = chal; chal = null; const challenge = await c; let a;
+      try { a = await Sy.usePasskey(challenge); } catch { throw Object.assign(new Error('none'), { none: true }); }
+      await signedIn({ ...await api('account/passkey-login', 'POST', a), pkHere: true });
+    } catch (e) { p.textContent = e.none ? t('pkNone') : e.status === 403 ? t('pkBad') : accErr(e); }
+    b.disabled = false; if (!chal) nextChallenge();
+  },
+  async pkAdd(_, b) {
+    b.disabled = true; let k; try { k = await Sy.makePasskey(sy.account, sy.email); } catch { b.disabled = false; return toast(t('pkNo')); }
+    try { await api('account/passkey', 'POST', k, sy.token); await DB.change(a => a.state?.account ? { ...a, state: { ...a.state, passkey: true, pkHere: true }, put: [], del: [] } : null); await reload(); toast(t('pkOn')); draw(false); } catch (e) { b.disabled = false; toast(e.status ? t('serverBad') : t('offline')); }
+  },
+  async pkRemove() { if (!await ask(t('pkRemAsk'), t('pkRemove'))) return; try { await api('account/passkey', 'DELETE', null, sy.token); await DB.change(a => a.state?.account ? { ...a, state: { ...a.state, passkey: false, pkHere: false }, put: [], del: [] } : null); await reload(); draw(false); } catch (e) { toast(accErr(e)); } },
+  async resetSend(_, b) {
+    const f = b.closest('form'), i = f.elements.email, p = f.querySelector('.err'); if (!i.reportValidity()) return; b.disabled = true; p.textContent = '';
+    try { await api('account/forgot', 'POST', { email: Sy.cleanEmail(i.value), lang: S.lang }); toast(t('resetSent')); } catch (e) { p.textContent = accErr(e); } b.disabled = false;
+  },
+  passSave(f) {
+    return submit(f, async v => {
+      const key = await Sy.passKey(sy.email, v.old), next = await Sy.passKey(sy.email, v.password); await syBusy;
+      const work = inTurn(async () => { const r = await api('account/password', 'POST', { key, next }, sy.token); await DB.change(a => a.state?.account === r.id ? { ...a, state: { ...a.state, token: r.token }, put: [], del: [] } : null); await reload(); }); // no sync may run between the old session ending and the new one being stored
+      syBusy = work.catch(() => {}).finally(() => { syBusy = null; }); await work; toast(t('passSaved')); location.replace('#/sync');
+    });
+  },
+  async syncNow() { await syncNow(); }, async lostOk() { syOff = { ...syOff, lost: false }; await DB.set('sync', syOff); draw(false); },
+  async accOut() { await syncNow(); if (!sy || !await ask(t(synced() ? 'accOutAsk' : 'accOutPart'), t('accOut'))) return; const { token } = sy; await endSync(); api('account/logout', 'POST', {}, token).catch(() => {}); draw(); },
+  async accDel() { if (!await ask(t('accDelAsk'), t('delete'), { bad: true })) return; try { await api('account', 'DELETE', null, sy.token); sy = syOff = null; await DB.del('sync'); draw(); } catch (e) { toast(accErr(e)); } },
   // setup and settings
   async lang(v) { await save({ lang: v, stt: null, version: v === 'en' ? (zhText() ? 'ESV' : S.version) : (S.lang === 'en' ? 'CUV' : S.version) }); draw(false); },
   async install() { installEvent?.prompt(); await installEvent?.userChoice; installEvent = null; await save({ seenInstall: true }); go('#/setup'); },
@@ -394,7 +432,7 @@ const X = {
   restore() { $('#file').click(); },
   async wipe() {
     if (sy) await syncNow(); // so the question can say truthfully whether everything is online
-    if (!await ask(t(sy ? synced() ? 'wipeSync' : 'wipePart' : 'wipeAsk'), t('wipe'), { bad: true })) return; await syBusy; sy = null; await dropPush().catch(() => {}); await DB.wipe(); await Sp.forget().catch(() => {}); await caches.delete('bible-v1').catch(() => {}); location.replace('/'); location.reload(); },
+    if (!await ask(t(sy ? synced() ? 'wipeSync' : 'wipePart' : 'wipeAsk'), t('wipe'), { bad: true })) return; await syBusy; if (sy) await api('account/logout', 'POST', {}, sy.token).catch(() => {}); sy = null; await dropPush().catch(() => {}); await DB.wipe(); await Sp.forget().catch(() => {}); await caches.delete('bible-v1').catch(() => {}); location.replace('/'); location.reload(); },
 };
 const entryCheck = async () => { const v = view; v.have = await Sp.downloaded(sttLang()); if (!v.have) v.mb = await Sp.sizeMB(sttLang()).catch(() => 0); if (view === v && v.mode === 'idle') draw(false); };
 function meter(v) { const b = document.querySelectorAll('.bars i'); if (view !== v || v.mode !== 'rec' || !b.length) return; const q = Math.min(1, Sp.volume() * 9); b.forEach((x, i) => { x.style.height = 8 + 80 * q * (.35 + .65 * Math.abs(Math.sin(i * 1.7 + performance.now() / 180))) + 'px'; }); setTimeout(() => meter(v), 110); }
@@ -417,12 +455,14 @@ async function setPush({ time, days }) {
 }
 async function dropPush() { const s = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription(); if (s) { await api('push', 'DELETE', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } }
 
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) X[b.dataset.act](b.dataset.v, b); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && b.tagName !== 'FORM' && !b.disabled) X[b.dataset.act](b.dataset.v, b); });
+document.addEventListener('submit', e => { e.preventDefault(); X[e.target.dataset.act]?.(e.target); });
 document.addEventListener('input', e => { if (e.target.id === 'entry' && view.e) { readBox(); clearTimeout(view.timer); const v = view; v.timer = setTimeout(() => { if (view === v && v.e.text.trim()) persist(v.e); }, 1500); } });
 document.addEventListener('change', async e => {
   const el = e.target, k = el.dataset.set;
   if (el.type === 'radio') { await save({ [el.name]: el.value }); return; }
   if (el.id === 'file') { const f = el.files[0]; el.value = ''; if (!f) return; const b = DB.readBackup(await f.text()); if (!b) return toast(t('badFile')); try { const r = await DB.restore(b); ticks = r.ticks; list = await DB.entries(); later(); toast(t('restored', { n: r.n })); } catch { toast(t('saveFail')); } return; }
+  if ('show' in el.dataset) { for (const i of el.form.querySelectorAll('input[name=password],input[name=old]')) i.type = el.checked ? 'text' : 'password'; return; }
   if (el.id === 'remTime') { if (el.value) view.r.time = el.value; return; }
   if (!k) return;
   await save({ [k]: k === 'size' ? +el.value : el.value }); if (k === 'lang') S.stt = null; if (k === 'dest' && el.value === 'app') fetchBible(); draw(false);
